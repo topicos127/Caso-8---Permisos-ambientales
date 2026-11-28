@@ -1,4 +1,4 @@
-// Mi consultora: marca, datos, políticas, uso, exportación, accesos y titularidad. Solo el director de proyectos.
+// Mi consultora: marca, datos, políticas, plan y facturación, uso, exportación, accesos y titularidad. Solo el director de proyectos.
 const usuario = requireAuth();
 if (usuario) {
   pintarTopbar();
@@ -6,10 +6,10 @@ if (usuario) {
     window.location.href = 'dashboard.html';
   } else {
     // ---------- Pestañas ----------
-    const pestanas = ['marca', 'datos', 'politicas', 'uso', 'datos-exportar', 'accesos', 'titularidad'];
+    const pestanas = ['marca', 'datos', 'politicas', 'plan', 'uso', 'datos-exportar', 'accesos', 'titularidad'];
     const cargadas = new Set();
     const cargadores = {
-      marca: () => cargarMarca(), datos: () => cargarDatos(), politicas: () => cargarPoliticas(), uso: () => cargarUso(),
+      marca: () => cargarMarca(), datos: () => cargarDatos(), politicas: () => cargarPoliticas(), plan: () => cargarPlan(), uso: () => cargarUso(),
       accesos: () => cargarAccesos(), titularidad: () => cargarTitularidad(),
     };
     function abrirPestana(nombre, forzar) {
@@ -176,6 +176,219 @@ if (usuario) {
       if (!datos) return;
       avisar(await apiFetch('/organizacion/cerrar-sesiones', { method: 'POST', body: JSON.stringify(datos) }));
     });
+
+    // ================= Plan y facturación (cobro SIMULADO) =================
+    const dinero = (c) => 'US$ ' + (c / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const ESTADO_PLAN = {
+      prueba: ['Prueba gratuita', 'status-info'], activa: ['Activa', 'status-ok'], gracia: ['Pago pendiente', 'status-warn'],
+      suspendida: ['Solo lectura', 'status-bad'], cancelada: ['No se renovará', 'status-warn'], cortesia: ['Cuenta de cortesía', 'status-ok'],
+    };
+    const ETIQUETA_USO = { personas: 'Personas del equipo', expedientes_activos: 'Expedientes activos', almacenamiento: 'Almacenamiento' };
+    let datosPlan = null;
+    let cicloElegido = 'mensual';
+    let facturasCargadas = [];
+    let empresaFactura = {};
+
+    function medidor(que, usado, tope) {
+      const etiqueta = ETIQUETA_USO[que];
+      const texto = que === 'almacenamiento' ? `${tamano(usado)} de ${tope ? tamano(tope) : 'sin tope'}` : `${num(usado)} de ${tope === null ? 'sin tope' : num(tope)}`;
+      const pct = tope ? Math.min(100, Math.round(usado * 100 / tope)) : 0;
+      const nivel = tope && usado >= tope ? 'lleno' : tope && usado >= tope * 0.8 ? 'cerca' : 'bien';
+      return `<div class="uso-medidor uso-medidor-${nivel}"><div class="uso-medidor-fila"><span>${esc(etiqueta)}</span><b>${esc(texto)}</b></div>
+        <div class="uso-medidor-barra" role="progressbar" aria-label="${esc(etiqueta)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><span style="width:${tope ? Math.max(pct, usado ? 3 : 0) : 0}%"></span></div>
+        ${nivel === 'lleno' ? '<small>Llegó al límite: no puede crear más, pero todo lo cargado sigue disponible.</small>' : nivel === 'cerca' ? '<small>Está cerca del límite de su plan.</small>' : ''}</div>`;
+    }
+
+    function pintarPlanActual(d) {
+      const s = d.suscripcion;
+      const [etiqueta, clase] = ESTADO_PLAN[s.estado] || [s.estado, 'status-info'];
+      const nombre = esc(s.plan_nombre) + (s.estado === 'cortesia' ? '' : ` · ${s.ciclo === 'anual' ? 'anual' : 'mensual'}`);
+      let detalle = '';
+      if (s.estado === 'prueba') detalle = `Le ${palabra(s.dias_restantes, 'queda', 'quedan')} <b>${num(s.dias_restantes)} ${palabra(s.dias_restantes, 'día', 'días')}</b> de prueba con el plan Profesional completo, sin tarjeta. Termina el ${esc(s.periodo_fin)}.`;
+      else if (s.estado === 'activa') detalle = `Periodo actual: ${esc(s.periodo_inicio)} al ${esc(s.periodo_fin)}.` + (s.proximo_cargo ? ` Próximo cobro el ${esc(s.proximo_cargo.fecha)}: <b>${dinero(s.proximo_cargo.total_centavos)}</b> (con ITBMS).` : '');
+      else if (s.estado === 'gracia') detalle = `No se pudo cobrar la renovación. Corrija la tarjeta: le ${palabra(s.dias_restantes, 'queda', 'quedan')} <b>${num(s.dias_restantes)} ${palabra(s.dias_restantes, 'día', 'días')}</b> antes de pasar a solo lectura. Se reintenta cada día.`;
+      else if (s.estado === 'suspendida') detalle = 'Su consultora está en <b>solo lectura</b>: puede consultar y descargar todo, pero no crear ni cambiar nada. Sus datos están intactos. Elija un plan para reactivarla.';
+      else if (s.estado === 'cancelada') detalle = `No se renovará. Sigue vigente hasta el <b>${esc(s.periodo_fin)}</b>; después queda en solo lectura. Sus datos se conservan siempre.`;
+      else if (s.estado === 'cortesia') detalle = 'Su consultora tiene una cuenta de cortesía de la plataforma: no paga ni tiene límites.';
+      if (s.plan_proximo) detalle += `<br>Cambio programado: pasará al plan <b>${esc(nombrePlan(s.plan_proximo, d))}</b> el ${esc(s.periodo_fin)}.`;
+      let acciones = '';
+      if (d.es_titular) {
+        if (s.estado === 'gracia') acciones += '<button type="button" class="btn btn-brass" data-plan-accion="reintentar">Pagar ahora</button>';
+        if (s.estado === 'cancelada') acciones += '<button type="button" class="btn btn-brass" data-plan-accion="reactivar">Reactivar la suscripción</button>';
+        if (['prueba', 'activa', 'gracia'].includes(s.estado)) acciones += '<button type="button" class="btn btn-ghost" data-plan-accion="cancelar">Cancelar la renovación</button>';
+      }
+      document.getElementById('plan-actual').innerHTML = `
+        <div class="plan-resumen"><div><span class="eyebrow-mini">Su plan</span><h3>${nombre}</h3></div><span class="status ${clase}">${esc(etiqueta)}</span></div>
+        <p class="plan-detalle">${detalle}</p>${acciones ? `<div class="acciones" style="justify-content:flex-start; margin-top:12px;">${acciones}</div>` : ''}
+        ${d.es_titular ? '' : '<p class="panel-note" style="margin-top:10px;">Solo el titular de la cuenta puede cambiar el plan, la tarjeta o cancelar.</p>'}`;
+      document.getElementById('plan-uso').innerHTML = ['personas', 'expedientes_activos', 'almacenamiento']
+        .map(k => medidor(k, s.uso[k], s.limites[k])).join('');
+    }
+
+    function precioDe(p) {
+      return cicloElegido === 'anual'
+        ? { grande: dinero(p.centavos_anual), unidad: '/año', nota: `Equivale a ${dinero(Math.round(p.centavos_anual / 12))} al mes` }
+        : { grande: dinero(p.centavos_mes), unidad: '/mes', nota: 'Facturado cada mes' };
+    }
+
+    function pintarPlanes(d) {
+      const s = d.suscripcion;
+      const puedeElegir = d.es_titular && s.estado !== 'cortesia';
+      document.getElementById('plan-tarjetas').innerHTML = d.catalogo.map(p => {
+        const pr = precioDe(p);
+        const actual = ['activa', 'gracia'].includes(s.estado) && s.plan === p.clave && s.ciclo === cicloElegido;
+        const programado = s.plan_proximo === p.clave && (s.ciclo_proximo || s.ciclo) === cicloElegido;
+        let boton;
+        if (!puedeElegir) boton = `<button type="button" class="btn btn-ghost" disabled>${s.estado === 'cortesia' ? 'No necesita plan' : 'Solo el titular'}</button>`;
+        else if (actual) boton = '<button type="button" class="btn btn-ghost" disabled>Su plan actual</button>';
+        else if (programado) boton = '<button type="button" class="btn btn-ghost" disabled>Programado</button>';
+        else if (['activa', 'gracia'].includes(s.estado)) boton = `<button type="button" class="btn btn-brass" data-plan-elegir="${esc(p.clave)}">Cambiar a ${esc(p.nombre)}</button>`;
+        else if (s.estado === 'cancelada') boton = '<button type="button" class="btn btn-ghost" disabled>Reactive primero</button>';
+        else boton = `<button type="button" class="btn btn-brass" data-plan-elegir="${esc(p.clave)}">Elegir ${esc(p.nombre)}</button>`;
+        const lim = [`Hasta ${num(p.personas)} personas en el equipo`,
+          p.expedientes_activos === null ? 'Expedientes activos sin tope práctico' : `Hasta ${num(p.expedientes_activos)} expedientes activos`,
+          `${tamano(p.almacenamiento)} de almacenamiento`].concat(p.extras.map(e => e.texto));
+        return `<article class="plan${p.clave === 'profesional' ? ' destacado' : ''}${actual ? ' es-actual' : ''}">
+          ${p.clave === 'profesional' ? '<span class="plan-etiqueta">Más elegido</span>' : ''}
+          <h3>${esc(p.nombre)}</h3>
+          <p class="plan-precio"><b>${esc(pr.grande)}</b><span>${pr.unidad}</span></p>
+          <p class="plan-nota">${esc(pr.nota)}</p>
+          <ul>${lim.map(t => `<li>${esc(t)}</li>`).join('')}</ul>${boton}</article>`;
+      }).join('');
+    }
+
+    function pintarPago(d) {
+      const s = d.suscripcion;
+      const t = s.tarjeta;
+      const formulario = document.getElementById('form-tarjeta');
+      const bloqueado = !d.es_titular || s.estado === 'cortesia';
+      document.getElementById('plan-tarjeta-guardada').innerHTML = t
+        ? `<div class="tarjeta-guardada"><span class="marca-tarjeta">${esc((t.marca || 'tarjeta').toUpperCase())}</span><div><b>Terminada en ${esc(t.ultimos4)}</b><small>Vence ${esc(t.vence)}</small></div>
+           ${!bloqueado && !['activa', 'gracia'].includes(s.estado) ? '<button type="button" class="btn btn-ghost" data-plan-accion="quitar-tarjeta">Quitar</button>' : ''}</div>
+           <p class="panel-note">${['activa', 'gracia'].includes(s.estado) ? 'La renovación se cobra sola con esta tarjeta. Para cambiarla, guarde otra abajo.' : 'Se cobrará con esta tarjeta cuando elija un plan.'}</p>`
+        : `<p class="panel-note">Todavía no hay una tarjeta. ${bloqueado ? '' : 'Guarde una para suscribirse.'}</p>`;
+      formulario.hidden = bloqueado;
+      document.getElementById('tj-guardar').textContent = t ? 'Reemplazar la tarjeta' : 'Guardar tarjeta';
+      document.getElementById('plan-prueba').innerHTML = d.tarjetas_de_prueba.map(c =>
+        `<li><code>${esc(c.numero)}</code> <span>${esc(c.resultado)}</span> <button type="button" class="btn btn-ghost" data-usar-tarjeta="${esc(c.numero)}">Usar</button></li>`).join('');
+      const cu = s.cupon;
+      document.getElementById('plan-cupon').innerHTML = cu
+        ? `<div class="aviso-unico" style="margin-top:12px;">Cupón <b>${esc(cu.codigo)}</b>: ${num(cu.porcentaje)} % de descuento, ${num(cu.meses)} ${palabra(cu.meses, 'mes restante', 'meses restantes')}.</div>` : '';
+      document.getElementById('form-cupon').hidden = bloqueado || !!cu;
+    }
+
+    function pintarFacturas() {
+      document.getElementById('tabla-facturas').innerHTML = facturasCargadas.map(f => {
+        const ok = f.estado === 'pagada';
+        return `<tr><td data-label="Número" style="padding-left:22px;"><code>${esc(f.numero)}</code></td><td data-label="Fecha">${esc(f.fecha)}</td>
+          <td data-label="Concepto">${esc(f.concepto)}${ok ? '' : `<br><small style="color:var(--status-bad);">${esc(f.motivo || 'Cobro rechazado')}</small>`}</td>
+          <td data-label="Total">${dinero(f.total_centavos)}</td>
+          <td data-label="Estado"><span class="status ${ok ? 'status-ok' : 'status-bad'}">${ok ? 'Pagada' : 'Rechazada'}</span></td>
+          <td data-label="" class="sin-etiqueta">${ok ? `<button type="button" class="btn btn-ghost" data-factura="${esc(f.numero)}">PDF</button>` : ''}</td></tr>`;
+      }).join('') || '<tr><td colspan="6" class="sin-etiqueta" data-label="" style="padding:20px; text-align:center;">Todavía no hay facturas.</td></tr>';
+    }
+
+    function nombrePlan(clave, d) { return (d || datosPlan).catalogo.find(p => p.clave === clave).nombre; }
+
+    async function cargarPlan() {
+      const [d, f] = await Promise.all([apiFetch('/plan'), apiFetch('/plan/facturas')]);
+      if (!d.suscripcion) { document.getElementById('plan-actual').innerHTML = '<p class="panel-note">No se pudo cargar su plan.</p>'; return; }
+      datosPlan = d;
+      facturasCargadas = f.facturas || [];
+      empresaFactura = f.empresa || {};
+      pintarPlanActual(d); pintarPlanes(d); pintarPago(d); pintarFacturas();
+      if (typeof pintarAvisoPlan === 'function') pintarAvisoPlan();
+    }
+
+    document.getElementById('plan-ciclo').addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-ciclo]');
+      if (!b || !datosPlan) return;
+      cicloElegido = b.dataset.ciclo;
+      document.querySelectorAll('#plan-ciclo button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+      pintarPlanes(datosPlan);
+    });
+
+    document.getElementById('sec-plan').addEventListener('click', async (e) => {
+      const el = e.target.closest('button');
+      if (!el || !datosPlan) return;
+      const s = datosPlan.suscripcion;
+      if (el.dataset.usarTarjeta) {
+        document.getElementById('tj-numero').value = el.dataset.usarTarjeta;
+        document.getElementById('tj-mes').value = '12';
+        document.getElementById('tj-anio').value = String(new Date().getFullYear() + 6);
+        document.getElementById('tj-cvc').value = '123';
+        document.getElementById('tj-numero').scrollIntoView({ block: 'center', behavior: 'smooth' });
+      } else if (el.dataset.planElegir) {
+        const clave = el.dataset.planElegir;
+        const cambia = ['activa', 'gracia'].includes(s.estado);
+        if (!s.tarjeta) { mostrarToast('Primero guarde una tarjeta (puede usar una de prueba).', 'error'); document.getElementById('tj-numero').focus(); return; }
+        const ok = await confirmar(cambia ? `Cambiar al plan ${nombrePlan(clave)}` : `Elegir el plan ${nombrePlan(clave)}`,
+          `${cambia ? 'Si sube de plan, se cobra ahora y se descuenta lo que le quedaba del anterior. Si baja, el cambio entra al renovar.' : 'Se cobrará ahora y su periodo empieza hoy.'} Tarjeta terminada en ${s.tarjeta.ultimos4}. Modo demostración: no es un cobro real.`,
+          cambia ? 'Cambiar de plan' : 'Pagar y suscribirme');
+        if (!ok) return;
+        const r = await apiFetch(cambia ? '/plan/cambiar' : '/plan/suscribirse', { method: 'POST', body: JSON.stringify({ plan: clave, ciclo: cicloElegido }) });
+        avisar(r); cargarPlan();
+      } else if (el.dataset.planAccion === 'cancelar') {
+        if (!await confirmar('Cancelar la renovación', 'No se volverá a cobrar. Su plan sigue vigente hasta el final del periodo pagado y sus datos se conservan siempre. Puede reactivarla cuando quiera.', 'Cancelar la renovación', true)) return;
+        avisar(await apiFetch('/plan/cancelar', { method: 'POST', body: '{}' })); cargarPlan();
+      } else if (el.dataset.planAccion === 'reactivar') {
+        avisar(await apiFetch('/plan/reactivar', { method: 'POST', body: '{}' })); cargarPlan();
+      } else if (el.dataset.planAccion === 'reintentar') {
+        avisar(await apiFetch('/plan/reintentar', { method: 'POST', body: '{}' })); cargarPlan();
+      } else if (el.dataset.planAccion === 'quitar-tarjeta') {
+        if (!await confirmar('Quitar la tarjeta', 'Se elimina la tarjeta guardada.', 'Quitar', true)) return;
+        avisar(await apiFetch('/plan/tarjeta', { method: 'DELETE' })); cargarPlan();
+      } else if (el.dataset.factura) {
+        descargarFactura(el.dataset.factura);
+      }
+    });
+
+    document.getElementById('form-tarjeta').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById('tj-msg');
+      const cuerpo = { numero: document.getElementById('tj-numero').value, mes: document.getElementById('tj-mes').value,
+        anio: document.getElementById('tj-anio').value, cvc: document.getElementById('tj-cvc').value };
+      const r = await apiFetch('/plan/tarjeta', { method: 'POST', body: JSON.stringify(cuerpo) });
+      if (!r.ok) { msg.className = 'doc-msg show error'; msg.textContent = r.mensaje || 'No se pudo guardar la tarjeta.'; return; }
+      msg.className = 'doc-msg'; msg.textContent = '';
+      document.getElementById('form-tarjeta').reset();  // el número y el CVC no se quedan en la pantalla
+      avisar(r); cargarPlan();
+    });
+
+    document.getElementById('form-cupon').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const r = await apiFetch('/plan/cupon', { method: 'POST', body: JSON.stringify({ codigo: document.getElementById('cp-codigo').value }) });
+      avisar(r);
+      if (r.ok) { document.getElementById('form-cupon').reset(); cargarPlan(); }
+    });
+
+    document.getElementById('ir-a-plan').addEventListener('click', (e) => { e.preventDefault(); abrirPestana('plan'); });
+
+    function descargarFactura(numero) {
+      const f = facturasCargadas.find(x => x.numero === numero);
+      if (!f || !window.jspdf) { mostrarToast('No se pudo generar el PDF.', 'error'); return; }
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF();
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.text('Apto - Factura de demostración', 20, 24);
+      doc.setFontSize(10); doc.setFont('helvetica', 'normal');
+      doc.text('Documento simulado: ningún cobro es real y no tiene validez fiscal.', 20, 31);
+      doc.setFontSize(12);
+      doc.text('Número: ' + f.numero, 20, 46); doc.text('Fecha: ' + f.fecha, 20, 54);
+      doc.text('Cliente: ' + (empresaFactura.razon_social || empresaFactura.nombre || ''), 20, 62);
+      if (empresaFactura.ruc) doc.text('RUC: ' + empresaFactura.ruc, 20, 70);
+      doc.setFont('helvetica', 'bold'); doc.text('Concepto', 20, 88); doc.text('Importe', 160, 88);
+      doc.setFont('helvetica', 'normal');
+      doc.text(doc.splitTextToSize(f.concepto.replace(/[−—]/g, '-'), 125), 20, 97);
+      doc.text(dinero(f.subtotal_centavos), 160, 97);
+      let y = 125;
+      if (f.descuento_centavos) { doc.text('Descuentos', 20, y); doc.text('-' + dinero(f.descuento_centavos), 160, y); y += 9; }
+      doc.text('ITBMS (7 %)', 20, y); doc.text(dinero(f.itbms_centavos), 160, y); y += 12;
+      doc.setFont('helvetica', 'bold'); doc.text('Total', 20, y); doc.text(dinero(f.total_centavos), 160, y); y += 14;
+      doc.setFont('helvetica', 'normal');
+      doc.text('Periodo: ' + (f.periodo_inicio || '') + ' al ' + (f.periodo_fin || ''), 20, y);
+      if (f.tarjeta_ultimos4) doc.text('Pagado con la tarjeta terminada en ' + f.tarjeta_ultimos4 + ' (simulada).', 20, y + 8);
+      doc.save(f.numero + '.pdf');
+    }
 
     // ================= Uso =================
     async function cargarUso() {

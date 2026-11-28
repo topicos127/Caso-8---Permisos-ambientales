@@ -22,7 +22,8 @@ from ..config import EMAIL_RE, ZONA
 from ..errores import ApiError
 from ..seguridad import condicion_empresa, requiere_login
 from ..utiles import texto
-from ..reglas import plural
+from ..reglas import ahora as hora_panama, plural
+from .. import suscripciones
 from .colaboracion import _seguro, libro_cartera
 from .cuenta import _confirmar_clave
 
@@ -136,6 +137,7 @@ def guardar_politica():
             if not isinstance(valor, bool):
                 raise ApiError(400, "Indique si se exigen o no los dos pasos.")
             if valor:
+                suscripciones.exigir_extra(cur, u["organizacion_id"], "politica_2fa", hora_panama())
                 cur.execute("SELECT totp_activo FROM usuarios WHERE id=%s", (u["id"],)) if _esquema["totp"] else None
                 if not _esquema["totp"] or not (cur.fetchone() or {}).get("totp_activo"):
                     raise ApiError(409, "Active primero sus propios dos pasos en «Mi perfil»: si no, quedaría "
@@ -265,6 +267,8 @@ def exportar_todo():
     """ZIP con todo lo de la empresa: cartera, historial, comentarios, equipo y los documentos."""
     u = _director()
     org = u["organizacion_id"]
+    with cursor() as cur:
+        suscripciones.exigir_extra(cur, org, "exportacion", hora_panama(), siempre_sin_plan=True)
     ahora = time.time()
     if ahora - _ultimo_export.get(org, 0) < 120:
         raise ApiError(429, "Acaba de generar una exportación. Espere un par de minutos para pedir otra.")

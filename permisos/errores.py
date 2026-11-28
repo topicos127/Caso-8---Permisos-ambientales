@@ -11,10 +11,11 @@ from .config import SESSION_COOKIE_SECURE
 
 
 class ApiError(Exception):
-    def __init__(self, status, mensaje):
+    def __init__(self, status, mensaje, **extra):
         super().__init__(mensaje)
         self.status = status
         self.mensaje = mensaje
+        self.extra = extra  # datos que la pantalla necesita ademas del texto (por ejemplo, plan_limite=True)
 
 
 def respuesta_error(status, mensaje, **extra):
@@ -52,7 +53,7 @@ def registrar(app):
 
     @app.errorhandler(ApiError)
     def _api_error(e):
-        return respuesta_error(e.status, e.mensaje)
+        return respuesta_error(e.status, e.mensaje, **e.extra)
 
     @app.errorhandler(HTTPException)
     def _http_error(e):

@@ -20,11 +20,11 @@ import pymysql
 from flask import Blueprint, g, jsonify, request
 from werkzeug.security import generate_password_hash
 
-from .. import auditoria
+from .. import auditoria, suscripciones
 from ..bd import _esquema, col_activo, cursor, registrar_historial
 from ..config import ACCION_REASIGNAR, EMAIL_RE
 from ..errores import ApiError
-from ..reglas import problema_de_password
+from ..reglas import ahora, problema_de_password
 from ..seguridad import condicion_empresa, requiere_login
 from ..utiles import texto
 from ..reglas import plural
@@ -99,6 +99,7 @@ def crear_consultor():
             cur.execute("SELECT id FROM usuarios WHERE email=%s", (email,))
             if cur.fetchone():
                 raise ApiError(409, "Ese correo ya está registrado.")
+            suscripciones.exigir_cupo(cur, g.usuario.get("organizacion_id"), "personas", ahora())
             columna, marca = (", debe_cambiar_clave", ", TRUE") if _esquema["cambio_clave"] else ("", "")
             if _esquema["org"]:
                 columna, marca = columna + ", organizacion_id", marca + ", %s"
@@ -127,6 +128,8 @@ def cambiar_activo(consultor_id, activo):
         c = cargar_consultor(cur, consultor_id)
         if bool(c["activo"]) == activo:
             raise ApiError(409, "El consultor ya está activo." if activo else "El consultor ya está desactivado.")
+        if activo:
+            suscripciones.exigir_cupo(cur, g.usuario.get("organizacion_id"), "personas", ahora())
         cur.execute("UPDATE usuarios SET activo=%s WHERE id=%s", (activo, consultor_id))
         auditoria.registrar(cur, g.usuario.get("organizacion_id"), g.usuario["id"],
                             "equipo_activado" if activo else "equipo_desactivado", c["nombre"])

@@ -34,6 +34,7 @@ Apto: plataforma web para que las consultoras ambientales gestionen sus expedien
 | `permisos/totp.py` | Verificación en dos pasos (TOTP, RFC 6238) y códigos de recuperación |
 | `permisos/almacenamiento.py` | Archivos en disco local o en un servicio compatible con S3 (firma SigV4 propia) |
 | `permisos/respaldos.py` | Respaldos (base + archivos) con verificación, retención y restauración |
+| `permisos/planes.py`, `pasarela.py`, `suscripciones.py` | Planes y cobro **simulado**: catálogo, pasarela de prueba y suscripciones (ver «Planes y cobro simulado») |
 | `permisos/limitador.py` | Límite de intentos fallidos (login, recuperación, invitaciones) |
 | `permisos/registro_errores.py` | Registro propio de errores con identificador de petición |
 
@@ -59,6 +60,7 @@ Los documentos del proyecto (plan de los Sprints 9 y 10, guía del PO) están en
 | `ALMACENAMIENTO` | `local` (volumen de Docker, por defecto) o `s3` |
 | `S3_ENDPOINT` / `S3_BUCKET` / `S3_REGION` / `S3_ACCESS_KEY` / `S3_SECRET_KEY` | Servicio compatible con S3 (Cloudflare R2, Backblaze B2, MinIO, AWS) cuando `ALMACENAMIENTO=s3` |
 | `BACKUP_DIR` | Carpeta de los respaldos (`/app/respaldos`, un volumen aparte) |
+| `COBRO_AUTOMATICO` | Renovación, reintentos y gracia de las suscripciones simuladas (cada 30 min). Por defecto `true`; `false` lo apaga |
 | `RESPALDO_AUTOMATICO` / `RESPALDO_HORA` / `RESPALDOS_CONSERVAR` | Respaldo diario (hora de Panamá, 2 a. m. por defecto) y cuántos se conservan (14) |
 
 En el despliegue también se usan `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` y
@@ -168,14 +170,14 @@ Las pruebas unitarias no necesitan base de datos:
 
 ```
 pip install -r requirements-test.txt
-python -m unittest tests/test_semaforo.py tests/test_sprint9.py tests/test_ipe.py tests/test_ipe_api.py tests/test_documentos.py tests/test_equipo.py tests/test_sprint10.py tests/test_plataforma.py tests/test_sigv4_botocore.py
+python -m unittest tests/test_semaforo.py tests/test_sprint9.py tests/test_ipe.py tests/test_ipe_api.py tests/test_documentos.py tests/test_equipo.py tests/test_sprint10.py tests/test_plataforma.py tests/test_sigv4_botocore.py tests/test_planes.py
 ```
 
 Las de Robot Framework necesitan la app corriendo en `http://localhost:5000` con la base
 recién sembrada (registran usuarios y crean expedientes; nunca correrlas contra Railway):
 
 ```
-robot --outputdir resultados tests/login tests/sprint4 tests/sprint5 tests/sprint6 tests/sprint7 tests/sprint8 tests/sprint9 tests/sprint10 tests/plataforma
+robot --outputdir resultados tests/login tests/sprint4 tests/sprint5 tests/sprint6 tests/sprint7 tests/sprint8 tests/sprint9 tests/sprint10 tests/plataforma tests/consultora tests/planes
 ```
 
 El pipeline de GitHub Actions corre todo en cada push a `main` y en cada Pull Request
@@ -236,6 +238,35 @@ privacidad son una base de trabajo y **deben revisarse con asesoría legal** ant
 La firma S3 se verificó contra botocore (la implementación de referencia de AWS) y contra un servicio S3
 emulado, no contra un proveedor real: pruebe con su bucket antes de depender de él. No se corrió un
 escaneo de vulnerabilidades (OpenVAS) sobre esta versión.
+
+## Planes y cobro simulado
+
+Apto se cobra **por consultora** (no por persona: los clientes y el equipo no pagan aparte). Es un
+proyecto académico: **ningún cobro es real**, todo pasa dentro de la aplicación y la pantalla lo dice.
+
+| Plan | Mes | Año (10 meses) | Equipo | Expedientes activos | Almacenamiento | Incluye además |
+|---|---|---|---|---|---|---|
+| Inicio | US$ 49 | US$ 490 | 3 | 15 | 5 GB | — |
+| Profesional | US$ 99 | US$ 990 | 10 | 60 | 25 GB | exportar todos los datos, dos pasos obligatorios para el equipo |
+| Empresa | US$ 199 | US$ 1,990 | 25 | sin tope práctico | 100 GB | soporte prioritario, acompañamiento de arranque |
+
+- **Prueba:** una consultora nueva (creada por la administración) empieza con 14 días del plan Profesional, sin tarjeta.
+  Las consultoras anteriores a los planes quedan en **cortesía** (sin cobro ni límites).
+- **Cobro:** suscripción automática. Se suma el ITBMS (7 %). Subir de plan se cobra al momento descontando lo
+  que sobraba del plan anterior; bajar de plan entra al renovar y solo si el uso actual cabe en el plan menor.
+- **Cupón:** `LANZAMIENTO20` (20 % durante 12 meses, 5 usos). Una consultora lo usa una sola vez.
+- **Si el cobro falla:** aviso, 3 días de gracia con un reintento diario y después **solo lectura**: se puede
+  consultar y descargar todo, no crear ni cambiar nada. **Nunca se borran datos.** El solo lectura sale de las
+  fechas, no depende de que el cobro automático haya corrido. Corregir la tarjeta o suscribirse siempre se puede.
+- **Límites blandos:** se avisa al acercarse (80 %) y solo se bloquea *crear* (expedientes, personas, archivos
+  nuevos); lo ya cargado siempre se ve y se descarga.
+- **Tarjetas de prueba** (cualquier fecha futura y CVC): `4242 4242 4242 4242` aprobada · `5555 5555 5555 4444`
+  aprobada · `4000 0000 0000 0002` rechazada · `4000 0000 0000 9995` fondos insuficientes. El número y el CVC se
+  validan (Luhn, vencimiento) y se descartan: solo se guarda la marca, los últimos 4 dígitos y un identificador opaco.
+- **Quién cambia qué:** cualquier director ve «Plan y facturación» (Mi consultora); cambiar de plan, la tarjeta o
+  cancelar es solo del titular de la cuenta.
+- **Para demostraciones:** la administración puede mover el tiempo de una consultora con
+  `POST /plataforma/suscripciones/<empresa>/simular {"dias": 31}` (corre el cobro como si hubieran pasado esos días).
 
 ## Correcciones del Sprint 9
 
