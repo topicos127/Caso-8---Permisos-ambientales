@@ -1,4 +1,5 @@
 """Planes y cobro SIMULADO: estados por fechas, cuentas del cobro, tarjeta de prueba y limites. Sin base de datos."""
+import re
 import unittest
 from datetime import date, datetime, timedelta
 
@@ -315,6 +316,120 @@ class Pasarela(unittest.TestCase):
         self.assertEqual(pasarela.marca_de("4242424242424242"), "visa")
         self.assertEqual(pasarela.marca_de("5555555555554444"), "mastercard")
         self.assertEqual(pasarela.marca_de("378282246310005"), "amex")
+
+
+class IngresoMensual(unittest.TestCase):
+
+    def test_mensual_a_precio_de_lista(self):
+        s = sub("activa", plan="profesional", ciclo="mensual", cupon_meses=0, cupon_porcentaje=0)
+        self.assertEqual(suscripciones._mensual_neto(s), 9900)
+
+    def test_anual_se_reparte_en_doce_meses(self):
+        s = sub("activa", plan="profesional", ciclo="anual", cupon_meses=0, cupon_porcentaje=0)
+        self.assertEqual(suscripciones._mensual_neto(s), 8250)
+
+    def test_el_cupon_vigente_baja_el_aporte_y_uno_gastado_no(self):
+        con = sub("activa", plan="inicio", ciclo="mensual", cupon_meses=5, cupon_porcentaje=20)
+        self.assertEqual(suscripciones._mensual_neto(con), 3920)
+        gastado = sub("activa", plan="inicio", ciclo="mensual", cupon_meses=0, cupon_porcentaje=20)
+        self.assertEqual(suscripciones._mensual_neto(gastado), 4900)
+
+
+class CuponesDeLaAdministracion(unittest.TestCase):
+
+    class Cursor:
+        def __init__(self):
+            self.sql = []
+
+        def execute(self, sql, params=()):
+            self.sql.append((sql, params))
+
+    def validos(self, **cambios):
+        datos = {"codigo": "bienvenida15", "porcentaje": 15, "meses": 3, "usos_max": 10}
+        datos.update(cambios)
+        return datos
+
+    def test_crea_con_el_codigo_en_mayusculas(self):
+        cur = self.Cursor()
+        self.assertEqual(suscripciones.crear_cupon(cur, self.validos(), AHORA), "BIENVENIDA15")
+        self.assertEqual(cur.sql[0][1][:4], ("BIENVENIDA15", 15, 3, 10))
+
+    def test_rechaza_datos_invalidos(self):
+        for malo in ({"codigo": "ab"}, {"codigo": "con espacio"}, {"codigo": "ñandú"}, {"porcentaje": 0},
+                     {"porcentaje": 101}, {"porcentaje": True}, {"meses": 0}, {"meses": 37}, {"usos_max": 0},
+                     {"usos_max": "5"}, {"vence": "manana"}):
+            with self.subTest(malo=malo), self.assertRaises(ApiError) as e:
+                suscripciones.crear_cupon(self.Cursor(), self.validos(**malo), AHORA)
+            self.assertEqual(e.exception.status, 400)
+
+    def test_acepta_fecha_de_vencimiento(self):
+        cur = self.Cursor()
+        suscripciones.crear_cupon(cur, self.validos(vence="2027-01-31"), AHORA)
+        self.assertEqual(cur.sql[0][1][4], datetime(2027, 1, 31, 23, 59, 59))
+
+
+class PaginaPublicaCoincideConLaPlataforma(unittest.TestCase):
+    """Los precios y limites del sitio publico salen de escribirlos a mano: esta prueba evita que se desfasen
+    del catalogo que usa la plataforma."""
+
+    @staticmethod
+    def leer(nombre):
+        import os
+        raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(raiz, "static", nombre), encoding="utf-8") as f:
+            return f.read()
+
+    def test_los_precios_de_las_tarjetas(self):
+        for pagina in ("planes.html", "index.html"):
+            html = self.leer(pagina)
+            for clave in planes.ORDEN:
+                m = re.search(rf'data-plan="{clave}" data-precio="(\d+)"><b>US\$ (\d+)</b>', html)
+                with self.subTest(pagina=pagina, plan=clave):
+                    self.assertIsNotNone(m, "no se encontro la tarjeta del plan")
+                    esperado = planes.PLANES[clave]["centavos_mes"] // 100
+                    self.assertEqual((int(m.group(1)), int(m.group(2))), (esperado, esperado))
+
+    def test_el_anual_de_la_pagina_es_el_de_la_plataforma(self):
+        js = self.leer("js/pag-planes.js")
+        self.assertIn("mensual * 10", js)
+        self.assertEqual(planes.MESES_ANUAL_PAGADOS, 10)
+
+    def test_la_tabla_comparativa_tiene_los_limites_del_catalogo(self):
+        html = self.leer("planes.html")
+        fila = lambda nombre: re.search(rf"<th scope=\"row\">{nombre}</th><td>(.*?)</td><td>(.*?)</td><td>(.*?)</td>", html)  # noqa: E731
+        personas = fila("Personas en el equipo")
+        expedientes = fila("Expedientes activos")
+        docs = fila("Documentos")
+        for i, clave in enumerate(planes.ORDEN):
+            lim = planes.limites(clave)
+            with self.subTest(plan=clave):
+                self.assertTrue(personas.group(i + 1).startswith(str(lim["personas"])))
+                if lim["expedientes_activos"] is None:
+                    self.assertIn("Sin límite", expedientes.group(i + 1))
+                else:
+                    self.assertEqual(expedientes.group(i + 1), str(lim["expedientes_activos"]))
+                self.assertEqual(docs.group(i + 1), f"{lim['almacenamiento'] // planes.GB} GB")
+
+    def test_la_tabla_comparativa_dice_que_plan_trae_cada_extra(self):
+        html = self.leer("planes.html")
+        for extra, texto in (("exportacion", "Exportación de todos los datos"),
+                             ("politica_2fa", "Dos pasos obligatorios para el equipo")):
+            m = re.search(rf"<th scope=\"row\">{texto}</th><td>(.*?)</td><td>(.*?)</td><td>(.*?)</td>", html)
+            for i, clave in enumerate(planes.ORDEN):
+                with self.subTest(extra=extra, plan=clave):
+                    self.assertEqual(m.group(i + 1) == "Sí", planes.tiene(clave, extra))
+
+    def test_el_cupon_de_lanzamiento_se_describe_como_es(self):
+        html = self.leer("planes.html")
+        c = suscripciones.CUPON_DE_LANZAMIENTO
+        self.assertIn(c["codigo"], html)
+        self.assertIn(f"{c['porcentaje']} %", html)
+        self.assertIn(f"{c['meses']} meses", html)
+        self.assertIn(f"primeras {c['usos_max']}", html)
+
+    def test_los_dias_de_prueba_son_los_que_dice_el_sitio(self):
+        html = self.leer("planes.html")
+        self.assertIn(f"prueba de {planes.DIAS_PRUEBA} días", html)
 
 
 class Catalogo(unittest.TestCase):

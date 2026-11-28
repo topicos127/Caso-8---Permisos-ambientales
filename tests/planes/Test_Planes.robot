@@ -330,6 +330,99 @@ ${SIN_FONDOS}     4000000000009995
     ${r}=    GET On Session    d    /organizacion/exportar
     Status Should Be    200    ${r}
 
+# ---------------------------------------------------------------- Administracion de la plataforma
+29 - El tablero de suscripciones es solo de la administracion y trae cifras y consultoras
+    ${r}=    GET On Session    a    /plataforma/suscripciones    expected_status=any
+    Status Should Be    403    ${r}
+    ${r}=    GET On Session    admin    /plataforma/suscripciones
+    ${d}=    Set Variable    ${r.json()}
+    ${ids}=    Evaluate    [e['id'] for e in $d['empresas']]
+    Should Contain    ${ids}    ${ID_A}
+    Should Contain    ${ids}    ${ID_B}
+    Should Be True    ${d['mrr_centavos']} > 0
+    Should Be Equal As Integers    ${d['arr_centavos']}    ${{ ${d['mrr_centavos']} * 12 }}
+    Should Be True    ${d['por_estado']['cortesia']} >= 2
+    Should Be True    ${d['cobrado_30d_centavos']} > 0
+    ${a}=    Evaluate    [e for e in $d['empresas'] if e['id'] == ${ID_A}][0]
+    Should Be Equal    ${a['plan']}    profesional
+    Should Be Equal    ${a['estado']}    activa
+    Should Be Equal As Integers    ${a['limites']['personas']}    10
+
+30 - Una consultora en solo lectura aparece en el tablero y una prueba extendida la devuelve al trabajo
+    ${r}=    GET On Session    admin    /plataforma/suscripciones
+    ${lectura}=    Evaluate    [e['id'] for e in $r.json()['en_solo_lectura']]
+    Should Contain    ${lectura}    ${ID_D}
+    ${r}=    POST On Session    admin    /plataforma/suscripciones/${ID_D}/ajustar    json=${{ {'accion': 'extender_prueba', 'dias': 0} }}    expected_status=any
+    Status Should Be    400    ${r}
+    ${r}=    POST On Session    admin    /plataforma/suscripciones/${ID_D}/ajustar    json=${{ {'accion': 'extender_prueba', 'dias': 10} }}
+    Should Contain    ${r.json()['mensaje']}    10 días
+    ${r}=    GET On Session    d    /plan
+    Should Be Equal    ${r.json()['suscripcion']['estado']}    prueba
+    Should Not Be True    ${r.json()['suscripcion']['solo_lectura']}
+    ${e}=    Create Dictionary    proyecto=Vuelve a trabajar    promotor=Promotor SA    categoria=I
+    ${r}=    POST On Session    d    /expedientes    json=${e}
+    Status Should Be    201    ${r}
+
+31 - No se extiende la prueba de quien ya paga ni se aceptan acciones inventadas
+    ${r}=    POST On Session    admin    /plataforma/suscripciones/${ID_B}/ajustar    json=${{ {'accion': 'extender_prueba', 'dias': 5} }}    expected_status=any
+    Status Should Be    409    ${r}
+    ${r}=    POST On Session    admin    /plataforma/suscripciones/${ID_B}/ajustar    json=${{ {'accion': 'regalar_todo'} }}    expected_status=any
+    Status Should Be    400    ${r}
+    ${r}=    POST On Session    admin    /plataforma/suscripciones/999999/ajustar    json=${{ {'accion': 'cortesia'} }}    expected_status=any
+    Status Should Be    404    ${r}
+    ${r}=    POST On Session    b    /plataforma/suscripciones/${ID_B}/ajustar    json=${{ {'accion': 'cortesia'} }}    expected_status=any
+    Status Should Be    403    ${r}
+
+32 - La cortesia se da y se quita; quitarla empieza una prueba nueva
+    ${r}=    POST On Session    admin    /plataforma/suscripciones/${ID_E}/ajustar    json=${{ {'accion': 'cortesia', 'plan': 'empresa'} }}
+    ${r}=    GET On Session    e    /plan
+    Should Be Equal    ${r.json()['suscripcion']['estado']}    cortesia
+    Should Be Equal    ${r.json()['suscripcion']['plan']}    empresa
+    ${r}=    POST On Session    admin    /plataforma/suscripciones/${ID_E}/ajustar    json=${{ {'accion': 'quitar_cortesia'} }}
+    ${r}=    GET On Session    e    /plan
+    Should Be Equal    ${r.json()['suscripcion']['estado']}    prueba
+    Should Be Equal    ${r.json()['suscripcion']['plan']}    profesional
+    ${r}=    POST On Session    admin    /plataforma/suscripciones/${ID_E}/ajustar    json=${{ {'accion': 'quitar_cortesia'} }}    expected_status=any
+    Status Should Be    409    ${r}
+
+33 - Cambiar el plan desde la administracion no cobra nada
+    ${antes}=    GET On Session    e    /plan/facturas
+    ${r}=    POST On Session    admin    /plataforma/suscripciones/${ID_E}/ajustar    json=${{ {'accion': 'cambiar_plan', 'plan': 'inicio'} }}
+    ${r}=    GET On Session    e    /plan
+    Should Be Equal    ${r.json()['suscripcion']['plan']}    inicio
+    ${despues}=    GET On Session    e    /plan/facturas
+    Should Be Equal As Integers    ${{ len(${despues.json()['facturas']}) }}    ${{ len(${antes.json()['facturas']}) }}
+    ${r}=    POST On Session    admin    /plataforma/suscripciones/${ID_E}/ajustar    json=${{ {'accion': 'cambiar_plan', 'plan': 'inicio'} }}    expected_status=any
+    Status Should Be    409    ${r}
+    ${r}=    POST On Session    admin    /plataforma/suscripciones/${ID_E}/ajustar    json=${{ {'accion': 'cambiar_plan', 'plan': 'platino'} }}    expected_status=any
+    Status Should Be    400    ${r}
+
+34 - Los cupones se crean, se validan, se usan una vez y se pueden desactivar
+    ${codigo}=    Set Variable    ROBOT${SUFIJO}
+    ${r}=    POST On Session    b    /plataforma/cupones    json=${{ {'codigo': 'X'} }}    expected_status=any
+    Status Should Be    403    ${r}
+    ${r}=    POST On Session    admin    /plataforma/cupones    json=${{ {'codigo': '${codigo}', 'porcentaje': 15, 'meses': 3, 'usos_max': 2} }}
+    Status Should Be    201    ${r}
+    ${r}=    POST On Session    admin    /plataforma/cupones    json=${{ {'codigo': '${codigo}', 'porcentaje': 15, 'meses': 3, 'usos_max': 2} }}    expected_status=any
+    Status Should Be    409    ${r}
+    ${r}=    POST On Session    admin    /plataforma/cupones    json=${{ {'codigo': 'mal codigo!', 'porcentaje': 15, 'meses': 3, 'usos_max': 2} }}    expected_status=any
+    Status Should Be    400    ${r}
+    ${r}=    POST On Session    admin    /plataforma/cupones    json=${{ {'codigo': 'OTRO${SUFIJO}', 'porcentaje': 0, 'meses': 3, 'usos_max': 2} }}    expected_status=any
+    Status Should Be    400    ${r}
+    ${r}=    POST On Session    admin    /plataforma/cupones    json=${{ {'codigo': 'OTRO${SUFIJO}', 'porcentaje': 10, 'meses': 3, 'usos_max': 2, 'vence': 'manana'} }}    expected_status=any
+    Status Should Be    400    ${r}
+    ${r}=    POST On Session    c    /plan/cupon    json=${{ {'codigo': '${codigo}'} }}
+    Should Be Equal As Integers    ${r.json()['porcentaje']}    15
+    ${r}=    GET On Session    admin    /plataforma/cupones
+    ${c}=    Evaluate    [x for x in $r.json()['cupones'] if x['codigo'] == '${codigo}'][0]
+    Should Be Equal As Integers    ${c['usos']}    1
+    Should Be True    ${c['activo']}
+    POST On Session    admin    /plataforma/cupones/${c['id']}/activo    json=${{ {'activo': False} }}
+    ${r}=    POST On Session    b    /plan/cupon    json=${{ {'codigo': '${codigo}'} }}    expected_status=any
+    Status Should Be    404    ${r}
+    ${r}=    POST On Session    admin    /plataforma/cupones/${c['id']}/activo    json=${{ {'activo': 'si'} }}    expected_status=any
+    Status Should Be    400    ${r}
+
 *** Keywords ***
 Preparar La Suite
     ${s}=    Sufijo Unico

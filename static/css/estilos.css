@@ -2526,3 +2526,8 @@ html, body {
 .aviso-plan-info { background: var(--status-info-bg); color: var(--status-info); border-color: rgba(33, 73, 184, 0.2); }
 .aviso-plan-warn { background: var(--status-warn-bg); color: var(--status-warn); border-color: rgba(154, 91, 0, 0.28); }
 .aviso-plan-bad { background: var(--status-bad-bg); color: var(--status-bad); border-color: rgba(180, 38, 28, 0.25); }
+
+/* Suscripciones (administración): las cifras en dólares no se parten en dos líneas. */
+#sus-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 700px) { #sus-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+#sus-kpis .num { white-space: nowrap; font-size: clamp(24px, 2.2vw, 32px); }

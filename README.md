@@ -265,6 +265,13 @@ proyecto académico: **ningún cobro es real**, todo pasa dentro de la aplicaci�
   validan (Luhn, vencimiento) y se descartan: solo se guarda la marca, los últimos 4 dígitos y un identificador opaco.
 - **Quién cambia qué:** cualquier director ve «Plan y facturación» (Mi consultora); cambiar de plan, la tarjeta o
   cancelar es solo del titular de la cuenta.
+- **Administración de la plataforma → «Suscripciones»:** ingreso mensual simulado (precio de lista sin ITBMS, con el
+  cupón que aún tenga cada consultora), cobrado en 30 días, consultoras por plan y estado, y avisos de pruebas por
+  terminar, cobros rechazados y consultoras en solo lectura. Por consultora se puede cambiar el plan sin cobrar, extender
+  la prueba (1 a 60 días), dar o quitar una cuenta de cortesía y simular el paso de los días. También se crean y
+  desactivan cupones (código, descuento, duración, usos y fecha de vencimiento).
+- **Coherencia con el sitio:** `tests/test_planes.py` compara los precios, límites, extras, el cupón de lanzamiento y los
+  días de prueba de `planes.html` e `index.html` con el catálogo de `permisos/planes.py`; si se cambia uno sin el otro, falla.
 - **Para demostraciones:** la administración puede mover el tiempo de una consultora con
   `POST /plataforma/suscripciones/<empresa>/simular {"dias": 31}` (corre el cobro como si hubieran pasado esos días).
 

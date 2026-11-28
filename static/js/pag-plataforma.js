@@ -1,4 +1,4 @@
-// Administración de la plataforma: empresas, respaldos y estado del servicio. Solo el administrador.
+// Administración de la plataforma: empresas, suscripciones, respaldos y estado del servicio. Solo el administrador.
 const usuario = requireAuth();
 if (usuario) {
   pintarTopbar();
@@ -8,7 +8,7 @@ if (usuario) {
     let empresas = [];
 
     // ---------- Pestañas ----------
-    const pestanas = ['resumen', 'empresas', 'administradores', 'respaldos', 'servicio'];
+    const pestanas = ['resumen', 'empresas', 'suscripciones', 'administradores', 'respaldos', 'servicio'];
     function abrirPestana(nombre) {
       pestanas.forEach(p => {
         document.getElementById('tab-' + p).setAttribute('aria-selected', String(p === nombre));
@@ -16,6 +16,7 @@ if (usuario) {
       });
       if (nombre === 'resumen') cargarResumen().catch(console.error);
       if (nombre === 'empresas') cargarEmpresas().catch(console.error);
+      if (nombre === 'suscripciones') cargarSuscripciones().catch(console.error);
       if (nombre === 'administradores') cargarAdministradores().catch(console.error);
       if (nombre === 'respaldos') cargarRespaldos().catch(console.error);
       if (nombre === 'servicio') cargarServicio().catch(console.error);
@@ -97,6 +98,154 @@ if (usuario) {
           ],
         });
       }
+    });
+
+    // ---------- Suscripciones (cobro SIMULADO) ----------
+    const dinero = (c) => 'US$ ' + (c / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const ESTADO_SUS = {
+      prueba: ['status status-info', 'Prueba'], activa: ['status status-ok', 'Activa'], gracia: ['status status-warn', 'Pago pendiente'],
+      suspendida: ['status status-bad', 'Solo lectura'], cancelada: ['status status-warn', 'No se renueva'], cortesia: ['status status-ok', 'Cortesía'],
+    };
+    const PLANES_SUS = [['inicio', 'Inicio'], ['profesional', 'Profesional'], ['empresa', 'Empresa']];
+    let tableroSus = null;
+
+    function fraccion(usado, tope, etiqueta, formato) {
+      const f = formato || ((n) => Number(n).toLocaleString('es-PA'));
+      const txt = tope === null ? `${f(usado)}` : `${f(usado)}/${f(tope)}`;
+      const lleno = tope !== null && usado >= tope;
+      return `<span title="${esc(etiqueta)}" style="${lleno ? 'color:var(--status-bad); font-weight:600;' : ''}">${esc(txt)}</span>`;
+    }
+    const gb = (b) => (b / 1073741824).toFixed(b >= 10737418240 ? 0 : 1) + ' GB';
+
+    function filaAviso(titulo, lista, clase, ayuda) {
+      if (!lista.length) return '';
+      return `<div class="aviso-plan aviso-plan-${clase}" style="display:block;"><b>${esc(titulo)}:</b> ${lista.map(e => esc(e.nombre) + (e.dias_restantes !== null ? ` (${e.dias_restantes} ${palabra(e.dias_restantes, 'día', 'días')})` : '')).join(', ')}. ${esc(ayuda)}</div>`;
+    }
+
+    async function cargarSuscripciones() {
+      const [d, c] = await Promise.all([apiFetch('/plataforma/suscripciones'), apiFetch('/plataforma/cupones')]);
+      if (!d.empresas) { document.getElementById('sus-kpis').innerHTML = ''; return; }
+      tableroSus = d;
+      const pagando = (d.por_estado.activa || 0) + (d.por_estado.gracia || 0);
+      const kpi = (t, v, s) => `<div class="stat"><div class="top"><span class="lbl">${esc(t)}</span></div><div class="num">${esc(v)}</div><div class="kpi-sub">${s}</div></div>`;
+      document.getElementById('sus-kpis').innerHTML =
+        kpi('Ingreso mensual', dinero(d.mrr_centavos), `${dinero(d.arr_centavos)} al año a este ritmo`)
+        + kpi('Cobrado en 30 días', dinero(d.cobrado_30d_centavos), `${d.pagos_30d} ${palabra(d.pagos_30d, 'pago', 'pagos')} · ${d.fallidos_30d} ${palabra(d.fallidos_30d, 'rechazado', 'rechazados')}`)
+        + kpi('Consultoras que pagan', pagando, PLANES_SUS.map(([k, n]) => `${d.por_plan[k] || 0} ${n}`).join(' · '))
+        + kpi('En prueba', d.por_estado.prueba || 0, `${(d.pruebas_por_vencer || []).length} por vencer`)
+        + kpi('Cortesía', d.por_estado.cortesia || 0, 'sin cobro ni límites')
+        + kpi('Solo lectura', d.por_estado.suspendida || 0, 'sin pago al día');
+      document.getElementById('sus-avisos').innerHTML =
+        filaAviso('Pruebas por terminar', d.pruebas_por_vencer, 'info', 'Si quiere darles más tiempo, use «Extender prueba».')
+        + filaAviso('Cobros rechazados (en gracia)', d.pagos_pendientes, 'warn', 'Se reintenta cada día; después pasan a solo lectura.')
+        + filaAviso('En solo lectura', d.en_solo_lectura, 'bad', 'No pierden datos; vuelven al suscribirse o con una prueba extendida.');
+      document.getElementById('tabla-suscripciones').innerHTML = d.empresas.map(e => {
+        const [clase, texto] = ESTADO_SUS[e.estado] || ['status', e.estado];
+        const vig = e.estado === 'cortesia' ? 'Sin vencimiento' : `${esc(e.periodo_fin)}${e.plan_proximo ? `<br><small style="color:var(--text-faint);">Luego: ${esc(PLANES_SUS.find(p => p[0] === e.plan_proximo)[1])}</small>` : ''}`;
+        const pago = e.tarjeta_ultimos4 ? `•••• ${esc(e.tarjeta_ultimos4)}` : '<span style="color:var(--text-faint);">Sin tarjeta</span>';
+        const btn = (accion, texto2) => `<button type="button" class="btn btn-ghost" style="border:1.5px solid var(--line);" data-sus="${accion}" data-org="${e.id}" data-nombre="${esc(e.nombre)}" data-plan="${esc(e.plan)}">${texto2}</button>`;
+        let acciones = btn('plan', 'Cambiar plan');
+        if (!['activa', 'gracia', 'cortesia'].includes(e.estado)) acciones += btn('prueba', 'Extender prueba');
+        acciones += e.estado === 'cortesia' ? btn('quitar-cortesia', 'Quitar cortesía') : btn('cortesia', 'Dar cortesía');
+        acciones += btn('simular', 'Simular días');
+        return `<tr>
+          <td data-label="Empresa" style="padding-left:22px;"><b>${esc(e.nombre)}</b>${e.activa ? '' : ' <span class="status status-bad">Desactivada</span>'}</td>
+          <td data-label="Plan">${esc(e.plan_nombre)}${e.estado === 'cortesia' ? '' : ` <small style="color:var(--text-faint);">${e.ciclo === 'anual' ? 'anual' : 'mensual'}</small>`}${e.cupon ? `<br><small style="color:var(--status-warn);">Cupón ${esc(e.cupon)}</small>` : ''}</td>
+          <td data-label="Estado"><span class="${clase}">${esc(texto)}</span>${e.dias_restantes !== null && ['prueba', 'gracia'].includes(e.estado) ? `<br><small style="color:var(--text-faint);">${e.dias_restantes} ${palabra(e.dias_restantes, 'día', 'días')}</small>` : ''}</td>
+          <td data-label="Vigencia">${vig}</td>
+          <td data-label="Uso" style="font-family:var(--mono); font-size:12.5px; line-height:1.6;">${fraccion(e.uso.personas, e.limites.personas, 'Personas')} pers.<br>${fraccion(e.uso.expedientes_activos, e.limites.expedientes_activos, 'Expedientes activos')} exp.<br>${fraccion(e.uso.almacenamiento, e.limites.almacenamiento, 'Almacenamiento', gb)}</td>
+          <td data-label="Pago">${pago}</td>
+          <td data-label="Acciones"><div class="acciones">${acciones}</div></td></tr>`;
+      }).join('') || '<tr><td colspan="7" class="sin-etiqueta" data-label="" style="padding:24px; text-align:center; color:var(--text-faint);">Todavía no hay consultoras.</td></tr>';
+      pintarCupones(c.cupones || []);
+    }
+
+    function pintarCupones(lista) {
+      document.getElementById('tabla-cupones').innerHTML = lista.map(c => `<tr>
+        <td data-label="Código"><code>${esc(c.codigo)}</code></td><td data-label="Descuento">${c.porcentaje} %</td>
+        <td data-label="Duración">${c.meses} ${palabra(c.meses, 'mes', 'meses')}</td><td data-label="Usos">${c.usos} de ${c.usos_max}</td>
+        <td data-label="Vence">${esc(c.vence || 'Sin fecha')}</td>
+        <td data-label="Estado"><span class="${c.activo ? 'status status-ok' : 'status status-bad'}">${c.activo ? 'Activo' : 'Desactivado'}</span></td>
+        <td data-label="" class="sin-etiqueta"><button type="button" class="btn btn-ghost" style="border:1.5px solid var(--line);" data-cupon="${c.id}" data-valor="${c.activo ? 'no' : 'si'}">${c.activo ? 'Desactivar' : 'Activar'}</button></td></tr>`).join('')
+        || '<tr><td colspan="7" class="sin-etiqueta" data-label="" style="padding:20px; text-align:center;">Todavía no hay cupones.</td></tr>';
+    }
+
+    document.getElementById('form-cupon-admin').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const cuerpo = {
+        codigo: document.getElementById('cu-codigo').value, porcentaje: Number(document.getElementById('cu-porcentaje').value),
+        meses: Number(document.getElementById('cu-meses').value), usos_max: Number(document.getElementById('cu-usos').value),
+        vence: document.getElementById('cu-vence').value || null,
+      };
+      const r = await apiFetch('/plataforma/cupones', { method: 'POST', body: JSON.stringify(cuerpo) });
+      mostrarToast(r.mensaje || 'No se pudo crear el cupón.', r.ok ? 'exito' : 'error');
+      if (r.ok) { document.getElementById('cu-codigo').value = ''; cargarSuscripciones(); }
+    });
+
+    function pedirDatos({ titulo, html, boton, leer }) {
+      return new Promise(resolver => {
+        let enviado = false;
+        abrirModal({
+          titulo, html: html + '<div class="doc-msg" id="m-error" role="alert"></div>',
+          acciones: [
+            { texto: 'Cancelar', clase: 'btn btn-ghost', alHacerClic: () => { if (!enviado) resolver(null); } },
+            { texto: boton, clase: 'btn btn-brass', alHacerClic: ({ el }) => {
+              const datos = leer(el);
+              if (typeof datos === 'string') { const m = el.querySelector('#m-error'); m.className = 'doc-msg show error'; m.textContent = datos; return false; }
+              enviado = true; resolver(datos);
+            } },
+          ],
+        });
+      });
+    }
+
+    document.getElementById('sec-suscripciones').addEventListener('click', async (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      if (b.dataset.cupon) {
+        const r = await apiFetch(`/plataforma/cupones/${b.dataset.cupon}/activo`, { method: 'POST', body: JSON.stringify({ activo: b.dataset.valor === 'si' }) });
+        mostrarToast(r.mensaje || 'Listo.', r.ok ? 'exito' : 'error');
+        cargarSuscripciones();
+        return;
+      }
+      const accion = b.dataset.sus;
+      if (!accion) return;
+      const url = `/plataforma/suscripciones/${b.dataset.org}`;
+      let cuerpo = null;
+      let ruta = url + '/ajustar';
+      const opciones = (sel) => PLANES_SUS.map(([k, n]) => `<option value="${k}"${k === sel ? ' selected' : ''}>${n}</option>`).join('');
+      if (accion === 'plan') {
+        const d = await pedirDatos({ titulo: `Cambiar el plan de ${b.dataset.nombre}`, boton: 'Cambiar plan',
+          html: `<p class="panel-note">No se cobra nada. Si ya paga, la próxima renovación se cobra con el precio del plan nuevo.</p><div class="doc-field"><label for="m-plan">Plan</label><select id="m-plan">${opciones(b.dataset.plan)}</select></div>`,
+          leer: (el) => ({ accion: 'cambiar_plan', plan: el.querySelector('#m-plan').value }) });
+        if (!d) return;
+        cuerpo = d;
+      } else if (accion === 'prueba') {
+        const d = await pedirDatos({ titulo: `Extender la prueba de ${b.dataset.nombre}`, boton: 'Extender',
+          html: '<p class="panel-note">Vuelve a la prueba con el plan Profesional completo, sin tarjeta.</p><div class="doc-field"><label for="m-dias">Días a sumar (1 a 60)</label><input type="number" id="m-dias" min="1" max="60" value="14"></div>',
+          leer: (el) => { const n = Number(el.querySelector('#m-dias').value); return Number.isInteger(n) && n >= 1 && n <= 60 ? { accion: 'extender_prueba', dias: n } : 'Indique de 1 a 60 días.'; } });
+        if (!d) return;
+        cuerpo = d;
+      } else if (accion === 'cortesia') {
+        const d = await pedirDatos({ titulo: `Cuenta de cortesía para ${b.dataset.nombre}`, boton: 'Dar cortesía',
+          html: `<p class="panel-note">Sin cobro, sin vencimiento y sin límites de plan. Se puede quitar cuando quiera.</p><div class="doc-field"><label for="m-plan">Plan de referencia</label><select id="m-plan">${opciones('empresa')}</select></div>`,
+          leer: (el) => ({ accion: 'cortesia', plan: el.querySelector('#m-plan').value }) });
+        if (!d) return;
+        cuerpo = d;
+      } else if (accion === 'quitar-cortesia') {
+        if (!(await confirmar('Quitar la cortesía', `${b.dataset.nombre} empezará una prueba de 14 días con el plan Profesional y después tendrá que elegir un plan.`, 'Quitar cortesía', true))) return;
+        cuerpo = { accion: 'quitar_cortesia' };
+      } else if (accion === 'simular') {
+        const d = await pedirDatos({ titulo: `Simular el paso del tiempo en ${b.dataset.nombre}`, boton: 'Simular',
+          html: '<p class="panel-note">Solo para demostraciones: mueve las fechas hacia atrás y corre el cobro automático (renovación, rechazo, gracia o solo lectura).</p><div class="doc-field"><label for="m-dias">Días que pasan (1 a 400)</label><input type="number" id="m-dias" min="1" max="400" value="31"></div>',
+          leer: (el) => { const n = Number(el.querySelector('#m-dias').value); return Number.isInteger(n) && n >= 1 && n <= 400 ? { dias: n } : 'Indique de 1 a 400 días.'; } });
+        if (!d) return;
+        ruta = url + '/simular';
+        cuerpo = d;
+      }
+      const r = await apiFetch(ruta, { method: 'POST', body: JSON.stringify(cuerpo) });
+      mostrarToast(r.mensaje || 'No se pudo completar.', r.ok ? 'exito' : 'error');
+      cargarSuscripciones();
     });
 
     // ---------- Administradores ----------

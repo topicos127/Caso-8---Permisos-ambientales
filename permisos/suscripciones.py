@@ -9,6 +9,7 @@ Reglas que sostienen todo (acordadas en el diseño):
 - El estado de solo lectura sale de las FECHAS (planes.estado_efectivo), no de que el planificador haya corrido.
 Todas las funciones reciben el cursor y la hora ("ahora"), asi las pruebas pueden mover el tiempo.
 """
+import re
 import secrets
 import threading
 import time
@@ -561,3 +562,146 @@ def iniciar_planificador():
     hilo = threading.Thread(target=bucle, name="cobro-simulado", daemon=True)
     hilo.start()
     _planificador["hilo"] = hilo
+
+
+# ---------------------------------------------------------------- administracion de la plataforma
+
+DIAS_POR_VENCER = 5  # una prueba que termina en tantos dias o menos se marca "por vencer"
+
+
+def _mensual_neto(s):
+    """Lo que esta suscripcion aporta por mes (sin impuesto), con su cupon si todavia lo tiene."""
+    mes = planes.plan(s["plan"])["centavos_mes"]
+    base = planes.centavos_ciclo(s["plan"], "anual") / 12 if s["ciclo"] == "anual" else mes
+    if s["cupon_meses"] > 0 and s["cupon_porcentaje"]:
+        base = base * (100 - s["cupon_porcentaje"]) / 100
+    return int(round(base))
+
+
+def panel(cur, ahora):
+    """Tablero de la administracion: ingresos simulados, consultoras por plan y estado y lo que pide atencion."""
+    cur.execute("SELECT s.*, o.nombre, o.activa FROM suscripciones s JOIN organizaciones o ON o.id = s.organizacion_id "
+                "ORDER BY o.nombre")
+    filas = cur.fetchall()
+    empresas, por_plan, por_estado = [], {c: 0 for c in planes.ORDEN}, {}
+    mrr = 0
+    for s in filas:
+        estado, solo_lectura, dias = planes.estado_efectivo(s, ahora)
+        u = uso(cur, s["organizacion_id"], ahora)
+        if estado in ("activa", "gracia"):
+            mrr += _mensual_neto(s)
+            por_plan[s["plan"]] += 1
+        por_estado[estado] = por_estado.get(estado, 0) + 1
+        empresas.append({
+            "id": s["organizacion_id"], "nombre": s["nombre"], "activa": bool(s["activa"]), "plan": s["plan"],
+            "plan_nombre": planes.plan(s["plan"])["nombre"], "ciclo": s["ciclo"], "estado": estado,
+            "dias_restantes": dias, "periodo_fin": fecha_corta(s["periodo_fin"]) if estado != "cortesia" else None,
+            "plan_proximo": s["plan_proximo"], "tarjeta_ultimos4": s["tarjeta_ultimos4"],
+            "cupon": s["cupon_codigo"] if s["cupon_meses"] > 0 else None,
+            "uso": u, "limites": planes.limites(s["plan"]),
+        })
+    cur.execute("SELECT COALESCE(SUM(CASE WHEN estado='pagada' THEN total_centavos END), 0) AS cobrado, "
+                "COALESCE(SUM(estado='fallida'), 0) AS fallidas, COALESCE(SUM(estado='pagada'), 0) AS pagadas "
+                "FROM facturas WHERE fecha >= %s", (ahora - timedelta(days=30),))
+    f = cur.fetchone()
+    return {
+        "mrr_centavos": mrr, "arr_centavos": mrr * 12,
+        "cobrado_30d_centavos": int(f["cobrado"]), "pagos_30d": int(f["pagadas"]), "fallidos_30d": int(f["fallidas"]),
+        "por_plan": por_plan, "por_estado": por_estado,
+        "pruebas_por_vencer": [e for e in empresas if e["estado"] == "prueba" and e["dias_restantes"] is not None
+                               and e["dias_restantes"] <= DIAS_POR_VENCER],
+        "pagos_pendientes": [e for e in empresas if e["estado"] == "gracia"],
+        "en_solo_lectura": [e for e in empresas if e["estado"] == "suspendida"],
+        "empresas": empresas,
+    }
+
+
+def ajustar(cur, org_id, accion, datos, ahora, admin_id):
+    """Ajustes de la administracion sobre una consultora (sin cobrar nada). Devuelve el texto de lo que hizo."""
+    s = _requerir(cur, org_id)
+    efectivo, _, _ = planes.estado_efectivo(s, ahora)
+
+    def nombre(c):
+        return planes.plan(c)["nombre"]
+
+    if accion == "cortesia":
+        clave = datos.get("plan") or "empresa"
+        if clave not in planes.PLANES:
+            raise ApiError(400, "Ese plan no existe.")
+        cur.execute("UPDATE suscripciones SET plan=%s, estado='cortesia', periodo_fin=%s, plan_proximo=NULL, "
+                    "ciclo_proximo=NULL, intentos=0, ultimo_intento=NULL WHERE id=%s", (clave, FIN_CORTESIA, s["id"]))
+        texto = f"cuenta de cortesía con el plan {nombre(clave)}"
+    elif accion == "quitar_cortesia":
+        if s["estado"] != "cortesia":
+            raise ApiError(409, "Esta consultora no tiene una cuenta de cortesía.")
+        cur.execute("UPDATE suscripciones SET plan=%s, ciclo='mensual', estado='prueba', periodo_inicio=%s, "
+                    "periodo_fin=%s WHERE id=%s", (planes.PLAN_DE_PRUEBA, ahora, ahora + timedelta(days=planes.DIAS_PRUEBA),
+                                                    s["id"]))
+        texto = f"cortesía terminada: empieza una prueba de {planes.DIAS_PRUEBA} días"
+    elif accion == "extender_prueba":
+        dias = datos.get("dias")
+        if isinstance(dias, bool) or not isinstance(dias, int) or not 1 <= dias <= 60:
+            raise ApiError(400, "Indique cuántos días extender (de 1 a 60).")
+        if s["estado"] == "cortesia" or efectivo in ("activa", "gracia"):
+            raise ApiError(409, "Esta consultora ya tiene un plan vigente: no hace falta extender una prueba.")
+        inicio = s["periodo_inicio"] if efectivo == "prueba" else ahora
+        fin = max(s["periodo_fin"], ahora) + timedelta(days=dias)
+        cur.execute("UPDATE suscripciones SET plan=%s, ciclo='mensual', estado='prueba', periodo_inicio=%s, periodo_fin=%s, "
+                    "plan_proximo=NULL, ciclo_proximo=NULL WHERE id=%s", (planes.PLAN_DE_PRUEBA, inicio, fin, s["id"]))
+        texto = f"prueba extendida {dias} días (hasta el {fecha_corta(fin)})"
+    elif accion == "cambiar_plan":
+        clave = datos.get("plan")
+        if clave not in planes.PLANES:
+            raise ApiError(400, "Ese plan no existe.")
+        if clave == s["plan"]:
+            raise ApiError(409, "Ya está en ese plan.")
+        cur.execute("UPDATE suscripciones SET plan=%s, plan_proximo=NULL, ciclo_proximo=NULL WHERE id=%s", (clave, s["id"]))
+        texto = f"plan cambiado a {nombre(clave)} sin cobro (antes {nombre(s['plan'])})"
+    else:
+        raise ApiError(400, "Acción no reconocida.")
+    auditoria.registrar(cur, org_id, admin_id, "plan_admin", texto)
+    return texto
+
+
+def listar_cupones(cur):
+    cur.execute("SELECT id, codigo, porcentaje, meses, usos_max, usos, activo, vence FROM cupones ORDER BY id DESC")
+    filas = cur.fetchall()
+    for c in filas:
+        c["activo"] = bool(c["activo"])
+        c["vence"] = fecha_corta(c["vence"])
+    return filas
+
+
+def _entero_en(datos, campo, minimo, maximo, texto):
+    v = datos.get(campo)
+    if isinstance(v, bool) or not isinstance(v, int) or not minimo <= v <= maximo:
+        raise ApiError(400, texto)
+    return v
+
+
+def crear_cupon(cur, datos, ahora):
+    codigo = str(datos.get("codigo") or "").strip().upper()
+    if not re.fullmatch(r"[A-Z0-9_-]{3,30}", codigo):
+        raise ApiError(400, "El código debe tener de 3 a 30 letras, números, guion o guion bajo.")
+    porcentaje = _entero_en(datos, "porcentaje", 1, 100, "El descuento va de 1 a 100 %.")
+    meses = _entero_en(datos, "meses", 1, 36, "La duración va de 1 a 36 meses.")
+    usos = _entero_en(datos, "usos_max", 1, 10000, "Los usos van de 1 a 10 000.")
+    vence = None
+    if datos.get("vence"):
+        try:
+            vence = datetime.strptime(str(datos["vence"]), "%Y-%m-%d").replace(hour=23, minute=59, second=59)
+        except ValueError:
+            raise ApiError(400, "La fecha de vencimiento debe ser AAAA-MM-DD.")
+    try:
+        cur.execute("INSERT INTO cupones (codigo, porcentaje, meses, usos_max, vence, fecha_creacion) "
+                    "VALUES (%s, %s, %s, %s, %s, %s)", (codigo, porcentaje, meses, usos, vence, ahora))
+    except pymysql.err.IntegrityError:
+        raise ApiError(409, "Ya existe un cupón con ese código.")
+    return codigo
+
+
+def activar_cupon(cur, cupon_id, activo):
+    cur.execute("SELECT id FROM cupones WHERE id=%s", (cupon_id,))
+    if not cur.fetchone():
+        raise ApiError(404, "Cupón no encontrado.")
+    cur.execute("UPDATE cupones SET activo=%s WHERE id=%s", (activo, cupon_id))
