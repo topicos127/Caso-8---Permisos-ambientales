@@ -11,6 +11,7 @@
 Uso:  python scripts/init_db.py
 """
 import os
+import re
 import sys
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -23,7 +24,8 @@ from permisos.config import DB_CONFIG  # noqa: E402  (misma conexion y SSL que l
 
 def sentencias(sql):
     """Separa schema.sql en sentencias, sin comentarios, CREATE DATABASE ni USE."""
-    limpio = "\n".join(l for l in sql.splitlines() if not l.strip().startswith("--"))
+    # Tambien se quitan los comentarios al final de una linea: un ";" dentro de uno partiria la sentencia.
+    limpio = "\n".join(re.sub(r"\s--\s.*$", "", l) for l in sql.splitlines() if not l.strip().startswith("--"))
     for s in limpio.split(";"):
         s = s.strip()
         if not s:

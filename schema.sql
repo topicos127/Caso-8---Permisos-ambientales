@@ -242,12 +242,15 @@ CREATE TABLE IF NOT EXISTS suscripciones (
     organizacion_id INT NOT NULL,
     plan VARCHAR(20) NOT NULL,
     ciclo VARCHAR(10) NOT NULL DEFAULT 'mensual',
-    estado VARCHAR(12) NOT NULL,            -- prueba, activa, gracia, suspendida, cancelada, cortesia
+    -- prueba, activa, gracia, suspendida, cancelada, cortesia
+    estado VARCHAR(12) NOT NULL,
     periodo_inicio DATETIME NOT NULL,
     periodo_fin DATETIME NOT NULL,
-    plan_proximo VARCHAR(20) NULL,          -- cambio a un plan menor, aplicado en la renovacion
+    -- cambio a un plan menor, aplicado en la renovacion
+    plan_proximo VARCHAR(20) NULL,
     ciclo_proximo VARCHAR(10) NULL,
-    tarjeta_token VARCHAR(80) NULL,         -- identificador opaco; nunca el numero ni el CVC
+    -- identificador opaco; nunca el numero ni el CVC
+    tarjeta_token VARCHAR(80) NULL,
     tarjeta_marca VARCHAR(20) NULL,
     tarjeta_ultimos4 CHAR(4) NULL,
     tarjeta_vence VARCHAR(7) NULL,
@@ -274,7 +277,8 @@ CREATE TABLE IF NOT EXISTS facturas (
     descuento_centavos INT NOT NULL DEFAULT 0,
     itbms_centavos INT NOT NULL DEFAULT 0,
     total_centavos INT NOT NULL,
-    estado VARCHAR(10) NOT NULL,            -- pagada o fallida
+    -- pagada o fallida
+    estado VARCHAR(10) NOT NULL,
     referencia VARCHAR(40) NULL,
     motivo VARCHAR(200) NULL,
     tarjeta_ultimos4 CHAR(4) NULL,

@@ -59,6 +59,15 @@ jobs:
         run: |
           mysql -h 127.0.0.1 -uroot -ppermisos123 permisos_ambientales < schema.sql
 
+      - name: Run pre-deploy script (init_db, como en Railway)
+        env:
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_USER: root
+          DB_PASSWORD: permisos123
+          DB_NAME: permisos_ambientales
+        run: python scripts/init_db.py
+
       - name: Run database seed
         env:
           DB_HOST: 127.0.0.1
@@ -89,7 +98,7 @@ jobs:
           UPLOADS_DIR: /tmp/uploads
           BACKUP_DIR: /tmp/respaldos
         run: |
-          python -m unittest tests/test_semaforo.py tests/test_sprint9.py tests/test_ipe.py tests/test_ipe_api.py tests/test_documentos.py tests/test_equipo.py tests/test_sprint10.py tests/test_plataforma.py tests/test_sigv4_botocore.py tests/test_demo_produccion.py tests/test_plurales.py tests/test_sitio.py tests/test_planes.py
+          python -m unittest tests/test_semaforo.py tests/test_sprint9.py tests/test_ipe.py tests/test_ipe_api.py tests/test_documentos.py tests/test_equipo.py tests/test_sprint10.py tests/test_plataforma.py tests/test_sigv4_botocore.py tests/test_demo_produccion.py tests/test_plurales.py tests/test_sitio.py tests/test_planes.py tests/test_schema.py
 
       - name: Run Robot Framework tests (Login HU-11)
         run: |
