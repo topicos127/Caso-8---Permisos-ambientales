@@ -16,6 +16,7 @@ from datetime import datetime
 from flask import Blueprint, g, jsonify, request, send_file
 from werkzeug.utils import secure_filename
 
+from .. import suscripciones
 from ..almacenamiento import AlmacenamientoError, almacen
 from ..bd import SQL_ULTIMA_VERSION, _esquema, cargar_expediente, cursor, registrar_historial
 from ..config import ACCION_SUBIR, ACCION_VERSION, CARPETA_CARTOGRAFIA, EXTENSIONES_PERMITIDAS, MAX_FILE_SIZE, ZONA
@@ -109,6 +110,8 @@ def subir_documento(codigo, carpeta):
                 raise ApiError(403, "Expediente no editable.")
 
             nombre_original, contenido = validar_archivo(carpeta)
+            suscripciones.exigir_cupo(cur, exp.get("organizacion_id"), "almacenamiento", ahora(),
+                                      bytes_nuevos=len(contenido))
             vence = fecha_vencimiento_enviada()
             doc = _documento(cur, exp, carpeta, bloquear=True)
 

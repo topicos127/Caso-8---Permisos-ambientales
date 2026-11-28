@@ -19,7 +19,7 @@ from datetime import timedelta
 
 from flask import Flask, request
 
-from . import config, errores, respaldos
+from . import config, errores, respaldos, suscripciones
 from .bd import asegurar_bd
 from .rutas import BLUEPRINTS
 from .seguridad import exigir_cabecera_en_escrituras
@@ -78,4 +78,5 @@ def create_app():
 
     asegurar_bd()
     respaldos.iniciar_planificador()
+    suscripciones.iniciar_planificador()
     return app

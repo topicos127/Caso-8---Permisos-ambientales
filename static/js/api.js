@@ -176,6 +176,10 @@ async function apiFetch(url, opciones = {}) {
     if (!window.location.pathname.endsWith('cuenta.html')) window.location.href = 'cuenta.html?obligatorio=1';
     throw new Error('Cambio de contraseña obligatorio');
   }
+  if (r.status === 402 && cuerpo.solo_lectura) {
+    // La consultora quedo en solo lectura: el aviso de arriba debe decirlo ya.
+    pintarAvisoPlan();
+  }
   return cuerpo;
 }
 
@@ -272,9 +276,54 @@ function pintarTopbar() {
     iniciarPaleta();
   }
   revisarTerminos();
+  pintarAvisoPlan();
 }
 
 // ============== NOTIFICACIONES TOAST ==============
+// Aviso del plan (cobro simulado): solo aparece cuando hay algo que hacer: la prueba por terminar, un pago pendiente o
+// la cuenta en solo lectura. Con el plan al dia no se ve nada.
+async function pintarAvisoPlan() {
+  const u = getUsuario();
+  if (!u || u.rol === 'admin' || u.debe_cambiar_clave || u.debe_activar_2fa) return;
+  const contenido = document.querySelector('.content');
+  if (!contenido) return;
+  let resumen = null;
+  try {
+    // Siempre se pregunta de nuevo: el estado del plan puede cambiar en cualquier momento (un cobro, la administracion).
+    const sesion = await apiFetch('/sesion');
+    resumen = sesion.suscripcion || null;
+  } catch (e) { return; }
+  const previo = document.getElementById('aviso-plan');
+  if (previo) previo.remove();
+  if (!resumen) return;
+  const dias = resumen.dias_restantes;
+  const jefe = u.rol === 'jefe';
+  let nivel = null;
+  let texto = '';
+  let enlace = '';
+  if (resumen.estado === 'prueba' && dias !== null && dias <= 7) {
+    nivel = 'info';
+    texto = `Le ${palabra(dias, 'queda', 'quedan')} ${dias} ${palabra(dias, 'día', 'días')} de prueba gratuita. Después la consultora pasa a solo lectura (sus datos no se borran).`;
+    enlace = 'Elegir un plan';
+  } else if (resumen.estado === 'gracia') {
+    nivel = 'warn';
+    texto = `No se pudo cobrar la suscripción de la consultora. ${dias === 1 ? 'Queda 1 día' : `Quedan ${dias} días`} para corregir el pago antes de pasar a solo lectura.`;
+    enlace = 'Corregir el pago';
+  } else if (resumen.estado === 'suspendida') {
+    nivel = 'bad';
+    texto = 'La consultora está en solo lectura: se puede consultar y descargar todo, pero no crear ni cambiar nada. Sus datos están intactos.';
+    enlace = 'Reactivar la suscripción';
+  }
+  if (!nivel) return;
+  const caja = document.createElement('div');
+  caja.id = 'aviso-plan';
+  caja.className = 'aviso-plan aviso-plan-' + nivel;
+  caja.setAttribute('role', 'status');
+  caja.innerHTML = `<span>${esc(texto)}${jefe ? '' : ' Avise al director de proyectos.'}</span>`
+    + (jefe ? `<a href="empresa.html#plan" class="btn btn-ghost">${esc(enlace)}</a>` : '');
+  contenido.prepend(caja);
+}
+
 function mostrarToast(mensaje, tipo = 'exito') {
   let container = document.getElementById('toast-container');
   

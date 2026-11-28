@@ -11,9 +11,10 @@ from functools import wraps
 from flask import g, request, session
 
 from .bd import _esquema, col_activo, col_cambio_clave, col_org, col_sesion, cursor
-from . import config
+from . import config, planes
 from .config import ROL_ADMIN, RUTAS_SIN_CABECERA
 from .errores import ApiError, respuesta_error
+from .reglas import ahora
 
 
 def exigir_cabecera_en_escrituras():
@@ -38,12 +39,17 @@ def usuario_sesion():
         u = cur.fetchone()
         empresa_activa = True
         politica = {}
+        suscripcion = None
         if u and _esquema["org"] and u.get("organizacion_id") is not None:
             columnas = "activa" + (", exigir_2fa, sesion_minutos" if _esquema["org_politica"] else "")
             cur.execute(f"SELECT {columnas} FROM organizaciones WHERE id=%s", (u["organizacion_id"],))
             fila = cur.fetchone()
             empresa_activa = bool(fila and fila["activa"])
             politica = fila or {}
+            if _esquema["planes"]:
+                cur.execute("SELECT estado, periodo_fin, plan, tarjeta_token FROM suscripciones WHERE organizacion_id=%s",
+                            (u["organizacion_id"],))
+                suscripcion = cur.fetchone()
     # Si el jefe desactiva a un consultor, su sesion abierta deja de valer. Lo mismo si
     # la empresa se desactiva o si el usuario cerro todas sus sesiones (sesion_version).
     if not u or not u["activo"] or not empresa_activa or session.get("sv", 0) != u.get("sesion_version", 0):
@@ -63,6 +69,13 @@ def usuario_sesion():
         (bool(politica.get("exigir_2fa")) and u["rol"] in ("consultor", "jefe"))
         # Administradores de la plataforma: obligatorio en produccion (config.ADMIN_EXIGE_2FA).
         or (config.ADMIN_EXIGE_2FA and u["rol"] == ROL_ADMIN and _esquema["totp"]))
+    # Plan de la consultora: sin pago al dia la cuenta queda en solo lectura (los datos nunca se borran).
+    u["suscripcion"] = None
+    u["solo_lectura"] = False
+    if suscripcion:
+        from . import suscripciones
+        u["suscripcion"] = suscripciones.resumen_corto(suscripcion, ahora())
+        u["solo_lectura"] = u["suscripcion"]["solo_lectura"]
     u.pop("totp_activo", None)
     del u["activo"]
     u.pop("sesion_version", None)
@@ -77,6 +90,19 @@ ENDPOINTS_CON_2FA_PENDIENTE = {"auth.sesion_actual", "auth.perfil", "cuenta.segu
                                "cuenta.activar_2fa", "cuenta.aceptar_terminos"}
 
 
+# Con la suscripcion vencida solo se puede LEER. Siguen permitidos: la cuenta de la persona (perfil, contrasena,
+# dos pasos) y todo lo de "Plan y facturacion", que es justo como se sale de ahi.
+PREFIJOS_EN_SOLO_LECTURA = ("cuenta.", "plan.")
+ENDPOINTS_EN_SOLO_LECTURA = {"auth.cambiar_contrasena", "auth.perfil"}
+
+
+def en_solo_lectura(u):
+    """True si esta peticion intenta escribir y la consultora de la persona esta en solo lectura."""
+    return (u.get("solo_lectura") and request.method not in ("GET", "HEAD", "OPTIONS")
+            and (request.endpoint or "") not in ENDPOINTS_EN_SOLO_LECTURA
+            and not (request.endpoint or "").startswith(PREFIJOS_EN_SOLO_LECTURA))
+
+
 def requiere_login(f):
     @wraps(f)
     def envoltura(*args, **kwargs):
@@ -89,6 +115,10 @@ def requiere_login(f):
         if u.get("debe_activar_2fa") and request.endpoint not in ENDPOINTS_CON_2FA_PENDIENTE:
             return respuesta_error(403, "Su consultora exige la verificación en dos pasos. Actívela para continuar.",
                                    activar_2fa_obligatorio=True)
+        if en_solo_lectura(u):
+            return respuesta_error(402, "La suscripción de su consultora no está al día, así que por ahora solo puede "
+                                        "consultar y descargar sus datos. El director de proyectos puede reactivarla en "
+                                        "Mi consultora → Plan y facturación.", solo_lectura=True)
         g.usuario = u
         return f(*args, **kwargs)
     return envoltura

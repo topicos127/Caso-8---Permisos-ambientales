@@ -38,6 +38,19 @@ TIPOS = {
     "admin_desactivado": "Administrador desactivado",
     "admin_activado": "Administrador reactivado",
     "admin_clave_restablecida": "Acceso de un administrador restablecido",
+    "prueba_iniciada": "Prueba gratuita iniciada",
+    "plan_suscrito": "Suscripción activada",
+    "plan_cambiado": "Plan cambiado",
+    "plan_programado": "Cambio de plan programado",
+    "plan_cancelado": "Suscripción cancelada",
+    "plan_reactivado": "Suscripción reactivada",
+    "plan_suspendido": "Cuenta en solo lectura por falta de pago",
+    "plan_admin": "Plan ajustado por la plataforma",
+    "tarjeta_guardada": "Tarjeta guardada",
+    "tarjeta_quitada": "Tarjeta eliminada",
+    "cupon_canjeado": "Cupón aplicado",
+    "cobro_renovado": "Renovación cobrada",
+    "cobro_fallido": "Cobro rechazado",
 }
 
 

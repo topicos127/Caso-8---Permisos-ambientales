@@ -2466,3 +2466,63 @@ html, body {
 .tabla-planes thead th.col-destacada { color: var(--brand-dark); }
 .tabla-planes tbody tr:last-child th, .tabla-planes tbody tr:last-child td { border-bottom: 0; }
 .pagina-cabecera .eyebrow-chip { align-self: flex-start; }
+
+/* ============================================================
+   Plan y facturación (Mi consultora) y aviso del plan.
+   Cobro SIMULADO: el aviso de demostración siempre se ve.
+   ============================================================ */
+.aviso-demo { display: flex; gap: 8px; flex-wrap: wrap; align-items: baseline; background: var(--status-warn-bg); color: var(--status-warn); border: 1px solid rgba(154, 91, 0, 0.25); border-radius: 12px; padding: 11px 16px; font-size: 13.5px; margin-bottom: 16px; }
+.aviso-demo b { font-weight: 700; }
+
+.plan-resumen { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.plan-resumen h3 { font-size: 24px; margin-top: 2px; }
+.eyebrow-mini { font: 600 11.5px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-faint); }
+.plan-detalle { margin-top: 10px; color: var(--text-soft); font-size: 14.5px; line-height: 1.55; max-width: 78ch; }
+
+.uso-medidores { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin: 16px 0 26px; }
+.uso-medidor { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; box-shadow: var(--shadow-card); }
+.uso-medidor-fila { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--text-muted); }
+.uso-medidor-fila b { color: var(--text); font-weight: 600; white-space: nowrap; }
+.uso-medidor-barra { height: 8px; background: var(--surface-3); border-radius: 99px; overflow: hidden; margin-top: 10px; }
+.uso-medidor-barra span { display: block; height: 100%; background: var(--status-ok-dot); border-radius: 99px; }
+.uso-medidor-cerca .uso-medidor-barra span { background: var(--status-warn-dot); }
+.uso-medidor-lleno .uso-medidor-barra span { background: var(--status-bad-dot); }
+.uso-medidor small { display: block; margin-top: 8px; font-size: 12.5px; color: var(--text-muted); }
+.uso-medidor-lleno small { color: var(--status-bad); }
+
+.plan-encabezado { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin: 8px 0 22px; }
+.plan-encabezado .conmutador { margin: 0; }
+.planes-compactos { gap: 16px; }
+.planes-compactos .plan { padding: 22px 20px 20px; border-radius: 16px; }
+.planes-compactos .plan h3 { font-size: 18px; }
+.planes-compactos .plan-precio b { font-size: 30px; }
+.planes-compactos .plan.destacado { transform: none; }
+.planes-compactos .plan.es-actual { border: 2px solid var(--brand); }
+.planes-compactos .plan ul { gap: 7px; align-content: start; }
+.planes-compactos .plan li { font-size: 13.5px; }
+
+.form-tarjeta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 14px; margin-top: 14px; }
+.form-tarjeta .ancho, .form-tarjeta .doc-msg { grid-column: 1 / -1; }
+.form-tarjeta[hidden] { display: none; }
+.form-tarjeta .campo { display: flex; flex-direction: column; gap: 6px; }
+.form-tarjeta label { font-size: 13px; font-weight: 600; }
+.form-tarjeta input, .form-cupon input { min-height: 44px; padding: 8px 12px; border: 1px solid var(--line-strong); border-radius: 12px; font: inherit; font-size: 14px; background: var(--surface-2); min-width: 0; }
+.form-cupon { display: flex; gap: 8px; margin-top: 10px; }
+.form-cupon[hidden] { display: none; }
+.form-cupon input { flex: 1; text-transform: uppercase; }
+.tarjeta-guardada { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); margin-top: 10px; }
+.tarjeta-guardada > div { flex: 1; display: flex; flex-direction: column; }
+.tarjeta-guardada small { color: var(--text-muted); }
+.marca-tarjeta { font: 700 11px var(--sans); letter-spacing: 0.08em; padding: 6px 9px; border-radius: 8px; background: var(--action); color: #ffffff; }
+.tarjetas-prueba { margin-top: 16px; border-top: 1px solid var(--line-soft); padding-top: 12px; }
+.tarjetas-prueba summary { cursor: pointer; font-weight: 600; font-size: 13.5px; }
+.tarjetas-prueba li { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 13.5px; }
+.tarjetas-prueba li code { font-size: 13px; }
+.tarjetas-prueba li .btn { padding: 4px 10px; font-size: 12.5px; margin-left: auto; }
+@media (max-width: 640px) { .form-tarjeta { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .form-tarjeta .campo:first-child { grid-column: 1 / -1; } }
+
+.aviso-plan { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; border-radius: 12px; padding: 12px 16px; margin-bottom: 18px; font-size: 14px; border: 1px solid transparent; }
+.aviso-plan .btn { padding: 6px 14px; font-size: 13px; white-space: nowrap; }
+.aviso-plan-info { background: var(--status-info-bg); color: var(--status-info); border-color: rgba(33, 73, 184, 0.2); }
+.aviso-plan-warn { background: var(--status-warn-bg); color: var(--status-warn); border-color: rgba(154, 91, 0, 0.28); }
+.aviso-plan-bad { background: var(--status-bad-bg); color: var(--status-bad); border-color: rgba(180, 38, 28, 0.25); }

@@ -169,7 +169,8 @@ def sesion_actual():
     return jsonify({"email": u["email"], "rol": u["rol"], "nombre": u["nombre"],
                     "debe_cambiar_clave": u["debe_cambiar_clave"], "empresa": empresa,
                     "debe_activar_2fa": u.get("debe_activar_2fa", False),
-                    "terminos_pendientes": pendientes, "tour_pendiente": tour_pendiente}), 200
+                    "terminos_pendientes": pendientes, "tour_pendiente": tour_pendiente,
+                    "suscripcion": u.get("suscripcion")}), 200
 
 
 @bp.route("/registro", methods=["POST"])

@@ -47,6 +47,7 @@
         <button type="button" role="tab" id="tab-marca" aria-selected="true" aria-controls="sec-marca">Marca</button>
         <button type="button" role="tab" id="tab-datos" aria-selected="false" aria-controls="sec-datos">Datos de la empresa</button>
         <button type="button" role="tab" id="tab-politicas" aria-selected="false" aria-controls="sec-politicas">Políticas</button>
+        <button type="button" role="tab" id="tab-plan" aria-selected="false" aria-controls="sec-plan">Plan y facturación</button>
         <button type="button" role="tab" id="tab-uso" aria-selected="false" aria-controls="sec-uso">Uso</button>
         <button type="button" role="tab" id="tab-datos-exportar" aria-selected="false" aria-controls="sec-datos-exportar">Mis datos</button>
         <button type="button" role="tab" id="tab-accesos" aria-selected="false" aria-controls="sec-accesos">Accesos</button>
@@ -152,7 +153,65 @@
       <section id="sec-uso" role="tabpanel" aria-labelledby="tab-uso" hidden>
         <p class="content-lede">Lo que su consultora tiene hoy en la plataforma.</p>
         <div class="stat-row" id="uso-tarjetas"></div>
-        <p class="panel-note">Sus datos se respaldan a diario de forma automática. Los planes y límites se definirán más adelante.</p>
+        <p class="panel-note">Sus datos se respaldan a diario de forma automática. Los límites de cada plan y lo que usa frente a ellos están en <a href="#plan" id="ir-a-plan">Plan y facturación</a>.</p>
+      </section>
+
+      <!-- ===== Plan y facturación ===== -->
+      <section id="sec-plan" role="tabpanel" aria-labelledby="tab-plan" hidden>
+        <div class="aviso-demo" role="note"><b>Modo demostración: ningún cobro es real.</b> <span id="plan-demo-detalle">Pruebe con las tarjetas de prueba que aparecen abajo; nunca escriba una tarjeta verdadera.</span></div>
+        <div class="panel" id="plan-actual" aria-live="polite"><p class="panel-note">Cargando su plan…</p></div>
+        <div class="uso-medidores" id="plan-uso"></div>
+
+        <div class="plan-encabezado">
+          <div><h3>Planes</h3><p class="panel-note" style="margin:4px 0 0;">Se cobra por consultora: sus clientes y su equipo no pagan aparte. Todos los precios son por mes (o por año con dos meses de regalo) y llevan 7 % de ITBMS.</p></div>
+          <div class="conmutador" id="plan-ciclo" role="group" aria-label="Ciclo de pago">
+            <button type="button" data-ciclo="mensual" aria-pressed="true">Mensual</button>
+            <button type="button" data-ciclo="anual" aria-pressed="false">Anual <i>2 meses gratis</i></button>
+          </div>
+        </div>
+        <div class="planes planes-compactos" id="plan-tarjetas"></div>
+
+        <div class="bento" style="margin-top:22px;">
+          <div class="col-main">
+            <div class="panel" id="plan-pago">
+              <h3>Forma de pago</h3>
+              <div id="plan-tarjeta-guardada"></div>
+              <form id="form-tarjeta" class="form-tarjeta" novalidate autocomplete="off">
+                <div class="campo ancho"><label for="tj-numero">Número de la tarjeta</label>
+                  <input type="text" id="tj-numero" inputmode="numeric" autocomplete="off" maxlength="23" placeholder="4242 4242 4242 4242"></div>
+                <div class="campo"><label for="tj-mes">Mes</label><input type="text" id="tj-mes" inputmode="numeric" autocomplete="off" maxlength="2" placeholder="12"></div>
+                <div class="campo"><label for="tj-anio">Año</label><input type="text" id="tj-anio" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="2032"></div>
+                <div class="campo"><label for="tj-cvc">CVC</label><input type="text" id="tj-cvc" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="123"></div>
+                <div class="doc-msg" id="tj-msg" role="alert"></div>
+                <div class="ancho"><button type="submit" class="btn btn-brass" id="tj-guardar">Guardar tarjeta</button></div>
+              </form>
+              <details class="tarjetas-prueba" open><summary>Tarjetas de prueba</summary>
+                <p class="panel-note">Escriba cualquier fecha futura y cualquier CVC de 3 dígitos.</p>
+                <ul class="lista-simple" id="plan-prueba"></ul>
+              </details>
+            </div>
+          </div>
+          <div class="col-side">
+            <div class="panel">
+              <h3>Cupón</h3>
+              <p class="panel-note">Si tiene un código de descuento, escríbalo aquí.</p>
+              <form id="form-cupon" class="form-cupon" novalidate>
+                <input type="text" id="cp-codigo" maxlength="30" placeholder="Código" aria-label="Código del cupón" autocomplete="off">
+                <button type="submit" class="btn btn-ghost">Aplicar</button>
+              </form>
+              <div id="plan-cupon"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel" style="padding:0; overflow-x:auto; margin-top:22px;">
+          <div class="panel-head" style="padding:20px 22px 6px;"><div><h3>Facturas</h3>
+            <p class="panel-note" style="margin:0;">Documentos de demostración: no tienen validez fiscal.</p></div></div>
+          <table class="ledger tarjetas" style="margin:0; width:100%; table-layout:auto;">
+            <thead><tr><th style="padding-left:22px;">Número</th><th>Fecha</th><th>Concepto</th><th>Total</th><th>Estado</th><th></th></tr></thead>
+            <tbody id="tabla-facturas"></tbody>
+          </table>
+        </div>
       </section>
 
       <!-- ===== Mis datos ===== -->
@@ -220,6 +279,7 @@
   </div>
 </div>
 
+<script src="js/lib/jspdf.umd.min.js"></script>
 <script src="js/api.js"></script>
 <script src="js/pag-empresa.js"></script>
 </body>

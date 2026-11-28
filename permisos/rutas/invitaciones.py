@@ -11,7 +11,7 @@ from datetime import timedelta
 from flask import Blueprint, g, jsonify, request
 
 from .. import limitador
-from .. import auditoria
+from .. import auditoria, suscripciones
 from ..bd import cursor
 from ..config import EMAIL_RE, INVITACION_HORAS, ROL_ADMIN
 from ..errores import ApiError
@@ -81,6 +81,7 @@ def crear():
             cur.execute("SELECT id FROM usuarios WHERE email=%s", (email,))
             if cur.fetchone():
                 raise ApiError(409, "Ese correo ya tiene una cuenta.")
+        suscripciones.exigir_cupo(cur, organizacion_id, "personas", ahora())
         token, expira = nueva_invitacion(cur, organizacion_id, rol, u["id"], email)
         auditoria.registrar(cur, organizacion_id, u["id"], "invitacion_creada",
                             f"{'director' if rol == 'jefe' else 'consultor'}" + (f" · {email}" if email else ""))

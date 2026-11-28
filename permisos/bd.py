@@ -214,6 +214,77 @@ DDL_EMPRESAS = [
         PRIMARY KEY (id),
         FOREIGN KEY (usuario_id) REFERENCES usuarios (id)
     )""",
+    """CREATE TABLE IF NOT EXISTS suscripciones (
+        id INT NOT NULL AUTO_INCREMENT,
+        organizacion_id INT NOT NULL,
+        plan VARCHAR(20) NOT NULL,
+        ciclo VARCHAR(10) NOT NULL DEFAULT 'mensual',
+        estado VARCHAR(12) NOT NULL,
+        periodo_inicio DATETIME NOT NULL,
+        periodo_fin DATETIME NOT NULL,
+        plan_proximo VARCHAR(20) NULL,
+        ciclo_proximo VARCHAR(10) NULL,
+        tarjeta_token VARCHAR(80) NULL,
+        tarjeta_marca VARCHAR(20) NULL,
+        tarjeta_ultimos4 CHAR(4) NULL,
+        tarjeta_vence VARCHAR(7) NULL,
+        cupon_codigo VARCHAR(30) NULL,
+        cupon_porcentaje INT NOT NULL DEFAULT 0,
+        cupon_meses INT NOT NULL DEFAULT 0,
+        intentos INT NOT NULL DEFAULT 0,
+        ultimo_intento DATETIME NULL,
+        fecha_creacion DATETIME NOT NULL,
+        PRIMARY KEY (id),
+        UNIQUE KEY uq_suscripcion_organizacion (organizacion_id),
+        KEY ix_suscripcion_fin (estado, periodo_fin),
+        FOREIGN KEY (organizacion_id) REFERENCES organizaciones (id)
+    )""",
+    """CREATE TABLE IF NOT EXISTS facturas (
+        id INT NOT NULL AUTO_INCREMENT,
+        organizacion_id INT NOT NULL,
+        numero VARCHAR(24) NOT NULL,
+        concepto VARCHAR(200) NOT NULL,
+        plan VARCHAR(20) NOT NULL,
+        ciclo VARCHAR(10) NOT NULL,
+        subtotal_centavos INT NOT NULL,
+        descuento_centavos INT NOT NULL DEFAULT 0,
+        itbms_centavos INT NOT NULL DEFAULT 0,
+        total_centavos INT NOT NULL,
+        estado VARCHAR(10) NOT NULL,
+        referencia VARCHAR(40) NULL,
+        motivo VARCHAR(200) NULL,
+        tarjeta_ultimos4 CHAR(4) NULL,
+        periodo_inicio DATETIME NULL,
+        periodo_fin DATETIME NULL,
+        fecha DATETIME NOT NULL,
+        PRIMARY KEY (id),
+        UNIQUE KEY uq_factura_numero (numero),
+        KEY ix_factura_org (organizacion_id, fecha),
+        FOREIGN KEY (organizacion_id) REFERENCES organizaciones (id)
+    )""",
+    """CREATE TABLE IF NOT EXISTS cupones (
+        id INT NOT NULL AUTO_INCREMENT,
+        codigo VARCHAR(30) NOT NULL,
+        porcentaje INT NOT NULL,
+        meses INT NOT NULL,
+        usos_max INT NOT NULL,
+        usos INT NOT NULL DEFAULT 0,
+        activo BOOLEAN NOT NULL DEFAULT TRUE,
+        vence DATETIME NULL,
+        fecha_creacion DATETIME NOT NULL,
+        PRIMARY KEY (id),
+        UNIQUE KEY uq_cupon_codigo (codigo)
+    )""",
+    """CREATE TABLE IF NOT EXISTS cupon_canjes (
+        id INT NOT NULL AUTO_INCREMENT,
+        cupon_id INT NOT NULL,
+        organizacion_id INT NOT NULL,
+        fecha DATETIME NOT NULL,
+        PRIMARY KEY (id),
+        UNIQUE KEY uq_canje (cupon_id, organizacion_id),
+        FOREIGN KEY (cupon_id) REFERENCES cupones (id),
+        FOREIGN KEY (organizacion_id) REFERENCES organizaciones (id)
+    )""",
 ]
 
 # Sprint 9: el promotor recibe una contrasena temporal y debe cambiarla. La
@@ -223,7 +294,7 @@ DDL_EMPRESAS = [
 # vencimiento de cada documento y el aviso que elige cada usuario (HU-05).
 _esquema = {"cambio_clave": False, "activo": False, "sometimiento": False, "vencimiento": False,
             "aviso": False, "org": False, "totp": False, "sesion": False, "terminos": False,
-            "org_perfil": False, "org_politica": False, "titular": False, "tour": False}
+            "org_perfil": False, "org_politica": False, "titular": False, "tour": False, "planes": False}
 _columnas_ok = set()
 
 # (tabla, columna, definicion, clave en _esquema)
@@ -371,6 +442,7 @@ def inicializar_bd():
         cur.execute(DDL_OBSERVACIONES)
         for ddl in DDL_EMPRESAS:
             cur.execute(ddl)
+    _esquema["planes"] = True  # las tablas de suscripciones, facturas y cupones ya existen
     _invitaciones_sin_empresa()
     for tabla, columna, definicion, clave in COLUMNAS_SPRINT10:
         try:
@@ -408,6 +480,10 @@ def inicializar_bd():
             # El titular de cada empresa es su primer director de proyectos (si aun no se definio).
             cur.execute("UPDATE organizaciones o SET o.titular_id = (SELECT MIN(u.id) FROM usuarios u "
                         "WHERE u.organizacion_id = o.id AND u.rol = 'jefe') WHERE o.titular_id IS NULL")
+    if _esquema["org"]:
+        from . import suscripciones  # import tardio: suscripciones usa este modulo
+        with cursor() as cur:
+            suscripciones.sembrar(cur, ahora())
     with cursor() as cur:
         cur.execute("SELECT id FROM usuarios WHERE email=%s", (JEFE_EMAIL,))
         if JEFE_INICIAL and not cur.fetchone():

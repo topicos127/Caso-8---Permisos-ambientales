@@ -12,12 +12,13 @@ import pymysql
 from flask import Blueprint, g, jsonify, request, send_file
 from werkzeug.security import generate_password_hash
 
-from .. import auditoria
+from .. import auditoria, suscripciones
 from ..almacenamiento import AlmacenamientoError, almacen
 from ..bd import _esquema, cursor
 from ..config import COLORES_EMPRESA, EMAIL_RE, ROL_ADMIN
 from ..empresas import datos_empresa
 from ..errores import ApiError
+from ..reglas import ahora
 from ..seguridad import requiere_admin, requiere_login
 from ..utiles import texto
 from .expedientes import contrasena_temporal
@@ -202,6 +203,8 @@ def crear_empresa():
                     raise ApiError(409, "Ese correo ya tiene una cuenta.")
             cur.execute("INSERT INTO organizaciones (nombre, color) VALUES (%s, %s)", (nombre, color))
             org_id = cur.lastrowid
+            if _esquema["planes"]:
+                suscripciones.crear_prueba(cur, org_id, ahora())  # 14 dias del plan Profesional, sin tarjeta
             token, expira = nueva_invitacion(cur, org_id, "jefe", g.usuario["id"], email)
     except pymysql.err.IntegrityError:
         raise ApiError(409, "Ya existe una empresa con ese nombre.")

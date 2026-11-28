@@ -7,13 +7,14 @@ import pymysql
 from flask import Blueprint, Response, g, jsonify, request
 from werkzeug.security import generate_password_hash
 
+from .. import suscripciones
 from ..bd import (SQL_ULTIMA_VERSION, _esquema, cargar_expediente, col_org, col_sometimiento, col_vencimiento,
                   cursor, documentos_de, registrar_historial)
 from ..config import (ACCION_ACCESO, ACCION_CREAR, ACCION_CUENTA_PROMOTOR, CATEGORIAS_DOCS, EMAIL_RE,
                       ROLES_INTERNOS)
 from ..calendario import generar_ics
 from ..errores import ApiError
-from ..reglas import (calcular_ipe, calcular_semaforo, calcular_verificacion, hoy, problema_de_password,
+from ..reglas import (ahora, calcular_ipe, calcular_semaforo, calcular_verificacion, hoy, problema_de_password,
                       vencimiento_documento)
 from ..seguridad import exigir_gestion, exigir_jefe_de, exigir_lectura, filtro_de, requiere_login
 from ..utiles import entero, formatear_fechas, paginacion, texto
@@ -131,6 +132,8 @@ def crear_expediente():
     dia = hoy()
     prefijo = f"SP-A8-{dia.year}-"
     with cursor() as cur:
+        # Limite blando del plan: solo frena crear uno nuevo; lo ya cargado sigue disponible.
+        suscripciones.exigir_cupo(cur, u.get("organizacion_id"), "expedientes_activos", ahora())
         # Si dos personas crean a la vez, el UNIQUE de codigo rechaza a la
         # segunda y se reintenta.
         for _ in range(5):

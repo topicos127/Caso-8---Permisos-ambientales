@@ -138,6 +138,8 @@ S3_ACCESS_KEY = os.environ.get("S3_ACCESS_KEY", "")
 S3_SECRET_KEY = os.environ.get("S3_SECRET_KEY", "")
 BACKUP_DIR = os.environ.get("BACKUP_DIR", "/app/respaldos")
 RESPALDO_AUTOMATICO = os.environ.get("RESPALDO_AUTOMATICO", "false").lower() == "true"
+# Cobro SIMULADO de las suscripciones (renovaciones, reintentos y gracia). Se puede apagar con COBRO_AUTOMATICO=false.
+COBRO_AUTOMATICO = os.environ.get("COBRO_AUTOMATICO", "true").lower() == "true"
 RESPALDO_HORA = int(os.environ.get("RESPALDO_HORA", 2))        # hora de Panama
 RESPALDOS_CONSERVAR = int(os.environ.get("RESPALDOS_CONSERVAR", 14))
 

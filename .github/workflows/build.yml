@@ -89,7 +89,7 @@ jobs:
           UPLOADS_DIR: /tmp/uploads
           BACKUP_DIR: /tmp/respaldos
         run: |
-          python -m unittest tests/test_semaforo.py tests/test_sprint9.py tests/test_ipe.py tests/test_ipe_api.py tests/test_documentos.py tests/test_equipo.py tests/test_sprint10.py tests/test_plataforma.py tests/test_sigv4_botocore.py tests/test_demo_produccion.py tests/test_plurales.py tests/test_sitio.py
+          python -m unittest tests/test_semaforo.py tests/test_sprint9.py tests/test_ipe.py tests/test_ipe_api.py tests/test_documentos.py tests/test_equipo.py tests/test_sprint10.py tests/test_plataforma.py tests/test_sigv4_botocore.py tests/test_demo_produccion.py tests/test_plurales.py tests/test_sitio.py tests/test_planes.py
 
       - name: Run Robot Framework tests (Login HU-11)
         run: |
@@ -130,6 +130,10 @@ jobs:
       - name: Run Robot Framework tests (Mi consultora)
         run: |
           robot --outputdir tests/consultora tests/consultora/Test_MiConsultora.robot
+
+      - name: Run Robot Framework tests (Planes y cobro simulado)
+        run: |
+          robot --outputdir tests/planes tests/planes/Test_Planes.robot
 
       - name: Upload Login test report
         if: always()
@@ -186,6 +190,13 @@ jobs:
         with:
           name: robot-report-sprint10
           path: tests/sprint10/
+
+      - name: Upload Planes test report
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: robot-report-planes
+          path: tests/planes/
 
       - name: Upload Mi consultora test report
         if: always()
