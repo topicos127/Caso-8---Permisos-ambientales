@@ -52,9 +52,18 @@ class TipografiasPropias(unittest.TestCase):
         self.assertIn("script-src 'self';", CSP)
 
     def test_el_servidor_entrega_las_fuentes_con_su_tipo(self):
-        from permisos import create_app
-        cliente = create_app().test_client()
-        r = cliente.get("/fonts/Inter.woff2")
+        from permisos import bd, create_app
+        # create_app prepara la base si hay una al alcance y deja marcadas las banderas del esquema: se restauran
+        # para no alterar a las pruebas que siguen (que simulan la base).
+        esquema, columnas, estado = dict(bd._esquema), set(bd._columnas_ok), dict(bd._estado_bd)
+        try:
+            cliente = create_app().test_client()
+            r = cliente.get("/fonts/Inter.woff2")
+        finally:
+            bd._esquema.update(esquema)
+            bd._columnas_ok.clear()
+            bd._columnas_ok.update(columnas)
+            bd._estado_bd.update(estado)
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.mimetype, "font/woff2")
         self.assertEqual(r.data[:4], b"wOF2")

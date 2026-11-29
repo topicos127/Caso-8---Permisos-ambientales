@@ -167,7 +167,8 @@ antes, vuelve a correr el seed (`.\start.ps1` lo hace) para actualizarlas.
 
 ## Pruebas
 
-Las pruebas unitarias no necesitan base de datos:
+Las pruebas unitarias no necesitan base de datos (y conviene correrlas **sin** las variables `DB_*` puestas: simulan la base, y con una
+al alcance algunas pruebas de equipo y de sesión cambian de comportamiento):
 
 ```
 pip install -r requirements-test.txt

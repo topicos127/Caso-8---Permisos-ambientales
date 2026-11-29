@@ -117,6 +117,24 @@ ${MOTIVO}                Revision interna Robot Sprint 10
     ${entradas}=    Historial De    consultor    ${COD_DEVOLVER}
     Should Be Equal    ${entradas[0]['accion']}    devolvió con observaciones
 
+08b - El Jefe Tambien Deja Observaciones En Un Expediente Que Sigue Pendiente
+    [Documentation]    Antes fallaba con "El expediente cambio de estado": ahora la observacion queda registrada y el
+    ...                estado no cambia. Se puede repetir, y un consultor no puede hacerlo.
+    Iniciar Sesion Como Jefe
+    ${codigo}=    Crear Expediente    jefe    I
+    ${primera}=    Create Dictionary    observaciones=Falta el estudio hidrologico
+    ${r}=    POST On Session    jefe    /expedientes/${codigo}/devolver    json=${primera}    expected_status=200
+    Should Be Equal    ${r.json()['estado']}    pendiente
+    Should Contain    ${r.json()['mensaje']}    sigue pendiente
+    ${segunda}=    Create Dictionary    observaciones=Y la cartografia en formato ZIP
+    POST On Session    jefe    /expedientes/${codigo}/devolver    json=${segunda}    expected_status=200
+    ${r}=    GET On Session    jefe    /expedientes/${codigo}    expected_status=200
+    Should Be Equal    ${r.json()['expediente']['estado']}    pendiente
+    Length Should Be    ${r.json()['observaciones']}    2
+    Iniciar Sesion Como Consultor
+    ${otra}=    Create Dictionary    observaciones=Intento de un consultor
+    POST On Session    consultor    /expedientes/${codigo}/devolver    json=${otra}    expected_status=403
+
 09 - Lo Ya Sometido No Se Devuelve
     Iniciar Sesion Como Jefe
     ${datos}=    Create Dictionary    motivo=${MOTIVO}
