@@ -7,7 +7,7 @@ Apto es una plataforma web para que las consultoras ambientales de Panamá prepa
 | Estado al cierre del Sprint 10 | |
 |---|---|
 | Criterios de aceptación | **31 de 31** |
-| Pruebas automáticas | **540**: 333 unitarias, 198 de Robot Framework y 9 de navegador (Playwright) |
+| Pruebas automáticas | **541**: 334 unitarias, 198 de Robot Framework y 9 de navegador (Playwright) |
 | Seguridad | **0** vulnerabilidades medias o altas (OpenVAS y OWASP ZAP) |
 | Rendimiento | p95 de **313 ms** con 20 usuarios simultáneos |
 | Backend | Paquete `permisos/` de 38 módulos (antes, un archivo de 1 041 líneas) |
@@ -234,7 +234,7 @@ flowchart LR
         direction TB
         s1["MySQL 8 de servicio + schema.sql + init_db.py + seed"]
         s2["Levanta la app Flask"]
-        s3["333 pruebas unitarias"]
+        s3["334 pruebas unitarias"]
         s4["12 suites de Robot Framework"]
         s5["Playwright · pruebas de navegador"]
         s1 --> s2 --> s3 --> s4 --> s5
