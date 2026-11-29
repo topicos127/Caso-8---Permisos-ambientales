@@ -292,15 +292,39 @@ class Devolver(unittest.TestCase):
     def post(self, datos):
         return self.cliente.post("/expedientes/SP-S10/devolver", json=datos)
 
+    BLOQUEO = "SELECT estado FROM expedientes WHERE id"  # la lectura con bloqueo del estado actual
+
     def test_jefe_devuelve_un_aprobado_internamente(self):
         sesion("jefe")
-        base = usar(flujo, [("FROM expedientes WHERE codigo", "uno", expediente("aprobado_interno"))])
+        base = usar(flujo, [("FROM expedientes WHERE codigo", "uno", expediente("aprobado_interno")),
+                            (self.BLOQUEO, "uno", {"estado": "aprobado_interno"})])
         r = self.post({"observaciones": "Falta la firma del promotor."})
         self.assertEqual(r.status_code, 200, r.get_json())
         self.assertEqual(r.get_json()["estado"], "pendiente")
         sqls = " ".join(s for s, _ in base.sql)
         self.assertIn("UPDATE expedientes SET estado='pendiente'", sqls)
         self.assertIn("INSERT INTO observaciones", sqls)
+
+    def test_un_pendiente_registra_la_observacion_y_no_cambia_de_estado(self):
+        """Antes fallaba con «El expediente cambio de estado»: la actualizacion no cambiaba ninguna fila."""
+        sesion("jefe")
+        base = usar(flujo, [("FROM expedientes WHERE codigo", "uno", expediente("pendiente")),
+                            (self.BLOQUEO, "uno", {"estado": "pendiente"})])
+        r = self.post({"observaciones": "Falta el estudio hidrologico."})
+        self.assertEqual(r.status_code, 200, r.get_json())
+        self.assertEqual(r.get_json()["estado"], "pendiente")
+        self.assertIn("sigue pendiente", r.get_json()["mensaje"])
+        sqls = " ".join(s for s, _ in base.sql)
+        self.assertNotIn("UPDATE expedientes", sqls)
+        self.assertIn("INSERT INTO observaciones", sqls)
+
+    def test_si_otra_persona_lo_cambio_a_la_vez_no_se_devuelve(self):
+        """Se leyo pendiente pero, al bloquear la fila, ya estaba en evaluacion: no se anota nada."""
+        sesion("jefe")
+        base = usar(flujo, [("FROM expedientes WHERE codigo", "uno", expediente("pendiente")),
+                            (self.BLOQUEO, "uno", {"estado": "evaluacion"})])
+        self.assertEqual(self.post({"observaciones": "x"}).status_code, 400)
+        self.assertNotIn("INSERT INTO observaciones", " ".join(s for s, _ in base.sql))
 
     def test_solo_el_jefe_y_con_observaciones(self):
         usar(flujo, [("FROM expedientes WHERE codigo", "uno", expediente("pendiente"))])
@@ -311,7 +335,8 @@ class Devolver(unittest.TestCase):
 
     def test_no_se_devuelve_lo_ya_sometido(self):
         sesion("jefe")
-        usar(flujo, [("FROM expedientes WHERE codigo", "uno", expediente("evaluacion"))])
+        usar(flujo, [("FROM expedientes WHERE codigo", "uno", expediente("evaluacion")),
+                     (self.BLOQUEO, "uno", {"estado": "evaluacion"})])
         self.assertEqual(self.post({"observaciones": "x"}).status_code, 400)
 
 

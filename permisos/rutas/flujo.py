@@ -123,23 +123,26 @@ def registrar_resolucion(codigo):
 @requiere_login
 def devolver_con_observaciones(codigo):
     """Sprint 10: el jefe devuelve el expediente al consultor con lo que debe
-    corregir. Si ya estaba aprobado internamente, vuelve a pendiente."""
+    corregir. Si ya estaba aprobado internamente, vuelve a pendiente; si sigue
+    pendiente, las observaciones quedan registradas y el estado no cambia."""
     data = request.get_json(silent=True) or {}
     observaciones = texto(data, "observaciones", 2000)
     with cursor() as cur:
         exp = cargar_expediente(cur, codigo)
         exigir_jefe_de(g.usuario, exp, "Solo el director de proyectos devuelve expedientes.")
-        if exp["estado"] not in ("pendiente", "aprobado_interno"):
+        # Lectura con bloqueo: si dos personas actuan a la vez, la segunda ve el estado ya cambiado.
+        cur.execute("SELECT estado FROM expedientes WHERE id=%s FOR UPDATE", (exp["id"],))
+        estado = cur.fetchone()["estado"]
+        if estado not in ("pendiente", "aprobado_interno"):
             raise ApiError(400, "Solo se devuelve un expediente que aún no se ha sometido.")
-        cambiadas = cur.execute("UPDATE expedientes SET estado='pendiente' WHERE id=%s AND estado=%s",
-                                (exp["id"], exp["estado"]))
-        if cambiadas != 1:
-            raise ApiError(400, "El expediente cambió de estado. Recargue e intente de nuevo.")
+        if estado == "aprobado_interno":
+            cur.execute("UPDATE expedientes SET estado='pendiente' WHERE id=%s", (exp["id"],))
         cur.execute("INSERT INTO observaciones (expediente_id, texto, autor_id, fecha) VALUES (%s, %s, %s, %s)",
                     (exp["id"], observaciones, g.usuario["id"], ahora()))
         registrar_historial(cur, exp["id"], g.usuario["id"], ACCION_DEVOLVER)
     return jsonify({"ok": True, "estado": "pendiente",
-                    "mensaje": "Expediente devuelto al consultor con observaciones."}), 200
+                    "mensaje": "Expediente devuelto al consultor con observaciones." if estado == "aprobado_interno"
+                    else "Observaciones registradas: el expediente sigue pendiente de subsanación."}), 200
 
 
 # ---------- PDF ----------

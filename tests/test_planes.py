@@ -289,12 +289,14 @@ class Pasarela(unittest.TestCase):
         pasarela.registrar_tarjeta("4242424242424242", 6, 2026, "123", self.HOY)  # este mes aun vale
         pasarela.registrar_tarjeta("4242424242424242", 12, 30, "1234", self.HOY)  # año de dos digitos
 
-    def test_el_token_no_contiene_el_numero_ni_el_cvc(self):
+    def test_lo_que_se_guarda_no_contiene_el_numero_y_no_trae_el_cvc(self):
         t = pasarela.registrar_tarjeta("4242424242424242", 12, 2030, "987", self.HOY)
         for valor in map(str, t.values()):
             self.assertNotIn("4242424242424242", valor)
-            self.assertNotIn("987", valor.replace("2030", ""))
+        # El CVC no es un campo del resultado: es lo unico que garantiza que no se guarda. (No se busca "987" dentro
+        # del token porque es aleatorio y esa cadena puede salir por azar.)
         self.assertEqual(sorted(t), ["anio", "marca", "mes", "token", "ultimos4"])
+        self.assertEqual(t["ultimos4"], "4242")
 
     def test_cobro_aprobado_rechazado_y_sin_fondos(self):
         ok = pasarela.registrar_tarjeta("4242424242424242", 12, 2030, "123", self.HOY)["token"]
