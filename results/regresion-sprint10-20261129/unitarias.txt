@@ -1,0 +1,16 @@
+..................................................................................................................................................................................Empresa por defecto creada: Consultora Demo.
+.Empresa por defecto creada: Consultora Demo.
+...............................................C:\proyecto-topicos\Caso-8---Permisos-ambientales\tests\test_demo_produccion.py:164: ResourceWarning: unclosed file <_io.TextIOWrapper name='C:\\proyecto-topicos\\Caso-8---Permisos-ambientales\\schema.sql' mode='r' encoding='utf-8'>
+  esquema = open(os.path.join(RAIZ, "schema.sql"), encoding="utf-8").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+..C:\Users\helio\miniconda3\Lib\unittest\case.py:606: ResourceWarning: unclosed file <_io.BufferedReader name='C:\\proyecto-topicos\\Caso-8---Permisos-ambientales\\static/img/favicon.svg'>
+  if method() is not None:
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+...........................................................................C:\Users\helio\miniconda3\Lib\unittest\case.py:606: ResourceWarning: unclosed file <_io.BufferedReader name='C:\\proyecto-topicos\\Caso-8---Permisos-ambientales\\static/fonts/Inter.woff2'>
+  if method() is not None:
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+...............................
+----------------------------------------------------------------------
+Ran 334 tests in 2.181s
+
+OK

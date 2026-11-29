@@ -1,0 +1,14 @@
+test_01_el_sitio_publico_carga_sin_errores_ni_llamadas_externas (tests.e2e.test_flujos.FlujosDelNavegador.test_01_el_sitio_publico_carga_sin_errores_ni_llamadas_externas) ... ok
+test_02_el_menu_del_sitio_lleva_a_cada_pagina (tests.e2e.test_flujos.FlujosDelNavegador.test_02_el_menu_del_sitio_lleva_a_cada_pagina) ... ok
+test_03_las_tipografias_salen_de_la_propia_aplicacion (tests.e2e.test_flujos.FlujosDelNavegador.test_03_las_tipografias_salen_de_la_propia_aplicacion) ... ok
+test_04_entrar_crear_un_expediente_y_verlo_en_la_lista (tests.e2e.test_flujos.FlujosDelNavegador.test_04_entrar_crear_un_expediente_y_verlo_en_la_lista) ... ok
+test_04b_el_panel_muestra_mis_tiempos_y_el_aviso_de_independencia (tests.e2e.test_flujos.FlujosDelNavegador.test_04b_el_panel_muestra_mis_tiempos_y_el_aviso_de_independencia) ... ok
+test_05_el_menu_en_el_celular_se_abre_y_se_cierra (tests.e2e.test_flujos.FlujosDelNavegador.test_05_el_menu_en_el_celular_se_abre_y_se_cierra) ... ok
+test_06_suscribirse_con_tarjeta_de_prueba_y_ver_la_factura (tests.e2e.test_flujos.FlujosDelNavegador.test_06_suscribirse_con_tarjeta_de_prueba_y_ver_la_factura) ... ok
+test_07_un_cobro_rechazado_avisa_y_despues_deja_la_cuenta_en_solo_lectura (tests.e2e.test_flujos.FlujosDelNavegador.test_07_un_cobro_rechazado_avisa_y_despues_deja_la_cuenta_en_solo_lectura) ... ok
+test_08_corregir_la_tarjeta_devuelve_la_cuenta_al_trabajo (tests.e2e.test_flujos.FlujosDelNavegador.test_08_corregir_la_tarjeta_devuelve_la_cuenta_al_trabajo) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 31.619s
+
+OK
