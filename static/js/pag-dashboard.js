@@ -184,4 +184,32 @@ if (usuario) {
       ulA.innerHTML = vacio(`Ningún documento vence en los próximos ${esc(d.aviso_vencimiento_dias || 30)} días.`);
     }
   }).catch(console.error);
+
+  // ---------- Mis tiempos: cuanto tarda la consultora y cuanto retrabajo tiene (solo el equipo) ----------
+  if (!esPromotor()) {
+    const dec = (n, d = 1) => Number(n).toLocaleString('es-PA', { maximumFractionDigits: d });
+    const valor = (n, unidad) => (n === null || n === undefined) ? '—' : `${dec(n)}${unidad ? ' ' + unidad : ''}`;
+    const kpi = (titulo, grande, sub) => `<div class="stat"><div class="top"><span class="lbl">${esc(titulo)}</span></div><div class="num">${grande}</div><div class="kpi-sub">${sub}</div></div>`;
+    apiFetch('/dashboard/tiempos').then(t => {
+      if (!t || !t.resumen || !t.hay_datos) return;
+      const r = t.resumen;
+      document.getElementById('tiempos-kpis').innerHTML =
+        kpi('Preparación', esc(valor(r.preparacion.promedio, 'días')), `de ingreso a sometimiento · ${r.preparacion.n} ${palabra(r.preparacion.n, 'expediente', 'expedientes')}`)
+        + kpi('Respuesta tras someter', esc(valor(r.evaluacion.promedio, 'días háb.')), `del sometimiento a la resolución · ${r.evaluacion.n} ${palabra(r.evaluacion.n, 'expediente', 'expedientes')}`)
+        + kpi('Devoluciones internas', esc(valor(r.devoluciones.por_expediente)), r.devoluciones.pct_devueltos === null ? 'por expediente' : `por expediente · ${dec(r.devoluciones.pct_devueltos)} % se devolvió alguna vez`)
+        + kpi('Documentos reentregados', r.documentos.pct_reentrega === null ? '—' : esc(dec(r.documentos.pct_reentrega) + ' %'), r.documentos.recibidos ? `${r.documentos.con_reentrega} de ${r.documentos.recibidos} subidos más de una vez · ${dec(r.documentos.versiones_por_documento, 2)} versiones por documento` : 'aún no hay documentos')
+        + kpi('Aprobación', r.aprobacion_pct === null ? '—' : esc(dec(r.aprobacion_pct) + ' %'), r.resueltos ? `${r.aprobados} de ${r.resueltos} ${palabra(r.resueltos, 'resuelto', 'resueltos')}` : 'aún sin resoluciones');
+      const filasCat = ['I', 'II', 'III'].map(c => {
+        const x = t.por_categoria[c];
+        return `<tr><td data-label="Categoría" style="padding-left:22px;"><b>Categoría ${c}</b></td><td data-label="Expedientes">${x.expedientes}</td>
+          <td data-label="Preparación">${esc(valor(x.preparacion.promedio, 'd'))}</td><td data-label="Respuesta">${esc(valor(x.evaluacion.promedio, 'd háb.'))}</td>
+          <td data-label="Devoluciones">${esc(valor(x.devoluciones.por_expediente))}</td></tr>`;
+      }).join('');
+      document.getElementById('tiempos-categorias').innerHTML = filasCat;
+      document.getElementById('tiempos-meses').innerHTML = t.por_mes.map(m =>
+        `<tr><td data-label="Mes" style="padding-left:22px;">${esc(m.etiqueta)}</td><td data-label="Ingresados">${m.ingresados}</td><td data-label="Sometidos">${m.sometidos}</td>
+          <td data-label="Preparación">${esc(valor(m.preparacion, 'd'))}</td></tr>`).join('');
+      document.getElementById('panel-tiempos').hidden = false;
+    }).catch(console.error);
+  }
 }

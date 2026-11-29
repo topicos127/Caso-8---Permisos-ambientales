@@ -2538,3 +2538,10 @@ html, body {
 #sus-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 700px) { #sus-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 #sus-kpis .num { white-space: nowrap; font-size: clamp(24px, 2.2vw, 32px); }
+
+/* Mis tiempos (panel): las cifras no se parten y las dos tablas se reparten el ancho. */
+#tiempos-kpis { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+#tiempos-kpis .num { white-space: nowrap; font-size: clamp(22px, 2vw, 30px); }
+.tiempos-tablas { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 0 24px; padding-bottom: 6px; }
+.tiempos-tablas th, .tiempos-tablas td { white-space: nowrap; }
+@media (max-width: 820px) { .tiempos-tablas th, .tiempos-tablas td { white-space: normal; } }

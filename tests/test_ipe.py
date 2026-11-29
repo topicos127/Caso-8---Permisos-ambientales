@@ -112,7 +112,7 @@ class ProximasAcciones(unittest.TestCase):
         tipos = [a["tipo"] for a in r["acciones"]]
         self.assertEqual(tipos, ["documento", "plazo", "vigencia", "vigencia", "vigencia"])
         self.assertEqual(r["acciones"][0]["texto"], "Subir Cartografía")
-        self.assertEqual(r["acciones"][1]["texto"], "El plazo legal venció hace 10 días")
+        self.assertEqual(r["acciones"][1]["texto"], "El plazo de referencia venció hace 10 días")
         self.assertIn("vence en 15 días", r["acciones"][2]["texto"])
 
     def test_completo_pendiente_pide_la_aprobacion_del_jefe(self):
@@ -128,7 +128,7 @@ class ProximasAcciones(unittest.TestCase):
 
     def test_plazo_por_vencer_dice_en_cuantos_dias(self):
         r = calcular_ipe(expediente("I", dias_atras=17), documentos("I", 3), HOY)  # quedan 3 de 20
-        self.assertIn("El plazo legal vence en 3 días", [a["texto"] for a in r["acciones"]])
+        self.assertIn("El plazo de referencia vence en 3 días", [a["texto"] for a in r["acciones"]])
 
 
 if __name__ == "__main__":

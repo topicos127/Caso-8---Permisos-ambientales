@@ -434,7 +434,7 @@ function itemsDeMenu(rol) {
   }
   if (rol === 'promotor') {
     return [panel, { href: 'expedientes.html', icono: 'carpeta', texto: 'Mis expedientes' },
-            { href: 'consulta-publica.html', icono: 'buscar', texto: 'Consulta pública' }, ayuda];
+            { href: 'consulta-publica.html', icono: 'buscar', texto: 'Consulta de estado' }, ayuda];
   }
   const items = [panel,
     { href: 'expedientes.html', icono: 'carpeta', texto: rol === 'jefe' ? 'Expedientes' : 'Mis expedientes' },
@@ -444,7 +444,7 @@ function itemsDeMenu(rol) {
     items.push({ href: 'equipo.html', icono: 'equipo', texto: 'Equipo' },
                { href: 'empresa.html', icono: 'empresa', texto: 'Mi consultora' });
   }
-  items.push({ href: 'consulta-publica.html', icono: 'buscar', texto: 'Consulta pública' }, ayuda);
+  items.push({ href: 'consulta-publica.html', icono: 'buscar', texto: 'Consulta de estado' }, ayuda);
   return items;
 }
 
@@ -836,7 +836,7 @@ function pasosDelTour(u) {
       menuMovil,
       { sel: nav('dashboard.html'), titulo: 'Panel', texto: 'Un resumen de sus proyectos y los avisos cuando un plazo está por vencer.' },
       { sel: nav('expedientes.html'), titulo: 'Mis expedientes', texto: 'El estado de cada proyecto, sus plazos y los documentos recibidos. Puede verlos en lista, tablero, calendario y más.' },
-      { sel: nav('consulta-publica.html'), titulo: 'Consulta pública', texto: 'Busque cualquier proyecto publicado por su código y descargue su resumen.' },
+      { sel: nav('consulta-publica.html'), titulo: 'Consulta de estado', texto: 'Busque cualquier proyecto publicado por su código y descargue su resumen.' },
       buscar, perfil, fin,
     ];
   }

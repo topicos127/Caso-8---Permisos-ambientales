@@ -38,8 +38,8 @@ class TextosDeLasAcciones(unittest.TestCase):
         self.assertTrue(any("venció hace 4 días" in t for t in textos), textos)
 
     def test_vence_hoy_y_vence_manana(self):
-        self.assertTrue(any(t == "El plazo legal vence hoy" for t in self._acciones(0)))
-        self.assertTrue(any(t == "El plazo legal vence en 1 día" for t in self._acciones(1)))
+        self.assertTrue(any(t == "El plazo de referencia vence hoy" for t in self._acciones(0)))
+        self.assertTrue(any(t == "El plazo de referencia vence en 1 día" for t in self._acciones(1)))
 
 
 class Favicon(unittest.TestCase):

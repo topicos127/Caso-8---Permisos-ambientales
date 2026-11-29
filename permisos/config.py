@@ -59,7 +59,29 @@ CATEGORIAS_DOCS = {
     "II":  ["Línea Base", "Plan de Manejo", "Anexos Legales", "Cartografía"],
     "III": ["Línea Base", "Plan de Manejo", "Anexos Legales", "Cartografía", "Evidencia Foro Público"],
 }
-PLAZOS_LEGALES = {"I": 20, "II": 40, "III": 80}
+
+
+def leer_plazos(texto, defecto):
+    """Lee "I=20,II=40,III=80" (dias habiles). Sin texto devuelve `defecto`; con un texto mal escrito, falla al arrancar."""
+    if not texto:
+        return dict(defecto)
+    plazos = {}
+    for parte in texto.split(","):
+        clave, _, valor = parte.partition("=")
+        clave = clave.strip().upper()
+        if clave not in defecto or not valor.strip().isdigit() or not 1 <= int(valor) <= 365:
+            raise ValueError(f"PLAZOS_REFERENCIA no es valido ({parte.strip()!r}): use, por ejemplo, I=20,II=40,III=80 "
+                             "(dias habiles, de 1 a 365)")
+        plazos[clave] = int(valor)
+    if set(plazos) != set(defecto):
+        raise ValueError("PLAZOS_REFERENCIA debe traer las tres categorias: I, II y III")
+    return plazos
+
+
+# Plazos de REFERENCIA por categoria, en dias habiles desde el sometimiento. Apto NO es una fuente oficial: manda el
+# reglamento vigente de evaluacion de impacto ambiental de MiAmbiente, que cambia con el tiempo. Se ajustan con la
+# variable PLAZOS_REFERENCIA (por ejemplo "I=10,II=30,III=60") sin tocar el codigo.
+PLAZOS_REFERENCIA = leer_plazos(os.environ.get("PLAZOS_REFERENCIA"), {"I": 20, "II": 40, "III": 80})
 ESTADOS_RESUELTOS = {"aprobado", "rechazado"}
 # Sprint 9: el promotor ya no se registra solo. Si pudiera, cualquiera que se
 # registrara primero con el correo de un promotor veria sus expedientes. Su
