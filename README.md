@@ -170,7 +170,7 @@ Las pruebas unitarias no necesitan base de datos:
 
 ```
 pip install -r requirements-test.txt
-python -m unittest tests/test_semaforo.py tests/test_sprint9.py tests/test_ipe.py tests/test_ipe_api.py tests/test_documentos.py tests/test_equipo.py tests/test_sprint10.py tests/test_plataforma.py tests/test_sigv4_botocore.py tests/test_planes.py
+python -m unittest tests/test_semaforo.py tests/test_sprint9.py tests/test_ipe.py tests/test_ipe_api.py tests/test_documentos.py tests/test_equipo.py tests/test_sprint10.py tests/test_plataforma.py tests/test_sigv4_botocore.py tests/test_planes.py tests/test_schema.py tests/test_fuentes.py
 ```
 
 Las de Robot Framework necesitan la app corriendo en `http://localhost:5000` con la base
@@ -179,6 +179,17 @@ recién sembrada (registran usuarios y crean expedientes; nunca correrlas contra
 ```
 robot --outputdir resultados tests/login tests/sprint4 tests/sprint5 tests/sprint6 tests/sprint7 tests/sprint8 tests/sprint9 tests/sprint10 tests/plataforma tests/consultora tests/planes
 ```
+
+Las pruebas de navegador (Playwright) recorren lo que ve una persona: el sitio público, las tipografías, entrar y crear un
+expediente, suscribirse con una tarjeta de prueba, un cobro rechazado hasta el solo lectura y el menú en el celular. Crean su
+propia consultora, así que no tocan los datos sembrados. Con la app en `http://localhost:5000` y la base sembrada:
+
+```
+pip install -r requirements-test.txt && python -m playwright install chromium
+python -m unittest tests/e2e/test_flujos.py -v
+```
+
+Con `E2E_CANAL=msedge` (o `chrome`) usan el navegador ya instalado en vez de Chromium.
 
 El pipeline de GitHub Actions corre todo en cada push a `main` y en cada Pull Request
 hacia `main`.

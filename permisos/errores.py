@@ -23,12 +23,12 @@ def respuesta_error(status, mensaje, **extra):
     return jsonify({"ok": False, "error": mensaje, "mensaje": mensaje, **extra}), status
 
 
-# Politica de contenido: solo se carga lo que sirve esta misma aplicacion, salvo las
-# tipografias de Google Fonts. Nada de frames, plugins ni formularios hacia otros sitios.
+# Politica de contenido: solo se carga lo que sirve esta misma aplicacion (las tipografias tambien se sirven
+# desde /fonts). Nada de frames, plugins ni formularios hacia otros sitios.
 CSP = ("default-src 'self'; "
        "script-src 'self'; "
-       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
-       "font-src 'self' https://fonts.gstatic.com; "
+       "style-src 'self' 'unsafe-inline'; "
+       "font-src 'self'; "
        "img-src 'self' data: blob:; "
        "connect-src 'self'; "
        "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'")

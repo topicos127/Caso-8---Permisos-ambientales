@@ -42,7 +42,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-          pip install robotframework==7.0.1 robotframework-requests==0.9.7 botocore
+          pip install robotframework==7.0.1 robotframework-requests==0.9.7 botocore playwright==1.65.2
 
       - name: Wait for MySQL
         run: |
@@ -98,7 +98,7 @@ jobs:
           UPLOADS_DIR: /tmp/uploads
           BACKUP_DIR: /tmp/respaldos
         run: |
-          python -m unittest tests/test_semaforo.py tests/test_sprint9.py tests/test_ipe.py tests/test_ipe_api.py tests/test_documentos.py tests/test_equipo.py tests/test_sprint10.py tests/test_plataforma.py tests/test_sigv4_botocore.py tests/test_demo_produccion.py tests/test_plurales.py tests/test_sitio.py tests/test_planes.py tests/test_schema.py
+          python -m unittest tests/test_semaforo.py tests/test_sprint9.py tests/test_ipe.py tests/test_ipe_api.py tests/test_documentos.py tests/test_equipo.py tests/test_sprint10.py tests/test_plataforma.py tests/test_sigv4_botocore.py tests/test_demo_produccion.py tests/test_plurales.py tests/test_sitio.py tests/test_planes.py tests/test_schema.py tests/test_fuentes.py
 
       - name: Run Robot Framework tests (Login HU-11)
         run: |
@@ -143,6 +143,15 @@ jobs:
       - name: Run Robot Framework tests (Planes y cobro simulado)
         run: |
           robot --outputdir tests/planes tests/planes/Test_Planes.robot
+
+      - name: Install Chromium for the browser tests
+        run: python -m playwright install --with-deps chromium
+
+      - name: Run browser tests (Playwright)
+        env:
+          BASE_URL: http://127.0.0.1:5000
+        run: |
+          python -m unittest tests/e2e/test_flujos.py -v
 
       - name: Upload Login test report
         if: always()
