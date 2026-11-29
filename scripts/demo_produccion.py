@@ -279,6 +279,9 @@ def borrar_demo():
                 cur.execute(f"DELETE FROM {tabla} WHERE usuario_id IN ({mu})", usuarios)
         cur.execute(f"DELETE FROM invitaciones WHERE organizacion_id IN ({m})", ids)
         cur.execute(f"DELETE FROM eventos_cuenta WHERE organizacion_id IN ({m})", ids)
+        # Planes y cobro simulado: cada empresa nueva trae su suscripcion; sin borrarla, la empresa no se puede eliminar.
+        for tabla in ("cupon_canjes", "facturas", "suscripciones"):
+            cur.execute(f"DELETE FROM {tabla} WHERE organizacion_id IN ({m})", ids)
         cur.execute(f"UPDATE organizaciones SET titular_id=NULL WHERE id IN ({m})", ids)
         cur.execute(f"DELETE FROM usuarios WHERE organizacion_id IN ({m})", ids)
         cur.execute(f"DELETE FROM organizaciones WHERE id IN ({m})", ids)

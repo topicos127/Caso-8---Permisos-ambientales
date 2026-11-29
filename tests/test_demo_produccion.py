@@ -156,6 +156,22 @@ class LineaDeTiempo(unittest.TestCase):
                         i = [x[0] for x in ev].index("resolver")
                         self.assertEqual(t[i].date(), hoy - timedelta(days=resol[1]))
 
+    def test_borrar_la_demostracion_limpia_todas_las_tablas_que_cuelgan_de_la_empresa(self):
+        """Volver a cargar la demostracion borra antes las empresas: si una tabla nueva con organizacion_id (por ejemplo
+        la suscripcion de los planes) no se limpia, la clave foranea impide borrar y la recarga falla."""
+        import inspect
+        import re
+        esquema = open(os.path.join(RAIZ, "schema.sql"), encoding="utf-8").read()
+        tablas = []
+        for m in re.finditer(r"CREATE TABLE IF NOT EXISTS\s+(\w+)\s*\((.*?)\n\);", esquema, re.S):
+            if "organizacion_id" in m.group(2) and m.group(1) != "organizaciones":
+                tablas.append(m.group(1))
+        self.assertIn("suscripciones", tablas)
+        fuente = inspect.getsource(demo.borrar_demo)
+        for tabla in tablas:
+            with self.subTest(tabla=tabla):
+                self.assertIn(tabla, fuente, f"borrar_demo no limpia {tabla}")
+
 
 if __name__ == "__main__":
     unittest.main()
