@@ -1,0 +1,9 @@
+Tipografías incluidas en esta carpeta
+=====================================
+Plus Jakarta Sans - Copyright 2020 The Plus Jakarta Sans Project Authors (https://github.com/tokotype/PlusJakartaSans)
+Inter             - Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)
+JetBrains Mono    - Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
+
+Las tres se distribuyen bajo la licencia SIL Open Font License, Version 1.1, que permite usarlas, copiarlas y
+redistribuirlas, incluso con fines comerciales, siempre que se conserve este aviso. El texto completo está en
+https://openfontlicense.org

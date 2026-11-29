@@ -2,3 +2,4 @@
 robotframework==7.0.1
 robotframework-requests==0.9.7
 botocore
+playwright==1.65.2

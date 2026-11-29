@@ -25,6 +25,7 @@ from .rutas import BLUEPRINTS
 from .seguridad import exigir_cabecera_en_escrituras
 
 
+mimetypes.add_type("font/woff2", ".woff2")  # las tipografias propias
 mimetypes.add_type("image/webp", ".webp")  # algunos sistemas no lo conocen y lo servirian como binario
 
 
