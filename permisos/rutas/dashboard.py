@@ -5,8 +5,10 @@ from datetime import timedelta
 
 from flask import Blueprint, g, jsonify
 
+from .. import tiempos
 from ..bd import col_aviso, col_sometimiento, col_vencimiento, cursor, documentos_de
 from ..config import ROLES_INTERNOS
+from ..errores import ApiError
 from ..reglas import AVISO_VENCIMIENTO_DIAS, ahora, calcular_ipe, calcular_semaforo, hoy, vencimiento_documento
 from ..seguridad import filtro_de, requiere_login
 from ..reglas import plural
@@ -131,3 +133,30 @@ def dashboard():
             "ipe_promedio": (round(suma_ipe / len(abiertos)) if interno and abiertos else None),
         },
     })
+
+
+@bp.route("/dashboard/tiempos", methods=["GET"])
+@requiere_login
+def tiempos_panel():
+    """«Mis tiempos»: preparacion, respuesta, devoluciones y reentregas de la consultora (solo su equipo). El
+    consultor ve lo suyo y el director, lo de toda la consultora."""
+    u = g.usuario
+    if u["rol"] not in ROLES_INTERNOS:
+        raise ApiError(403, "Esta información es del equipo de la consultora.")
+    filtro, params = filtro_de(u)
+    with cursor() as cur:
+        cur.execute(f"SELECT e.id, e.categoria, e.estado, e.fecha_ingreso, {col_sometimiento()} "
+                    f"FROM expedientes e WHERE {filtro}", params)
+        expedientes = cur.fetchall()
+        cur.execute(f"SELECT r.expediente_id, r.resultado, r.fecha_resolucion FROM resoluciones r "
+                    f"JOIN expedientes e ON e.id = r.expediente_id WHERE {filtro} ORDER BY r.id", params)
+        resoluciones = {r["expediente_id"]: r for r in cur.fetchall()}  # si hubo mas de una, cuenta la ultima
+        cur.execute(f"SELECT o.expediente_id, COUNT(*) AS n FROM observaciones o "
+                    f"JOIN expedientes e ON e.id = o.expediente_id WHERE {filtro} GROUP BY o.expediente_id", params)
+        devoluciones = {r["expediente_id"]: int(r["n"]) for r in cur.fetchall()}
+        cur.execute(f"SELECT d.id, COUNT(v.id) AS versiones FROM documentos d "
+                    f"JOIN expedientes e ON e.id = d.expediente_id "
+                    f"LEFT JOIN documento_versiones v ON v.documento_id = d.id "
+                    f"WHERE {filtro} AND d.estado = 'recibido' GROUP BY d.id", params)
+        documentos = [{"versiones": int(r["versiones"])} for r in cur.fetchall()]
+    return jsonify(tiempos.calcular(expedientes, resoluciones, devoluciones, documentos, hoy())), 200

@@ -60,6 +60,7 @@ Los documentos del proyecto (plan de los Sprints 9 y 10, guía del PO) están en
 | `ALMACENAMIENTO` | `local` (volumen de Docker, por defecto) o `s3` |
 | `S3_ENDPOINT` / `S3_BUCKET` / `S3_REGION` / `S3_ACCESS_KEY` / `S3_SECRET_KEY` | Servicio compatible con S3 (Cloudflare R2, Backblaze B2, MinIO, AWS) cuando `ALMACENAMIENTO=s3` |
 | `BACKUP_DIR` | Carpeta de los respaldos (`/app/respaldos`, un volumen aparte) |
+| `PLAZOS_REFERENCIA` | Plazos de referencia por categoría, en días hábiles desde el sometimiento. Por defecto `I=20,II=40,III=80`. Son una guía de la plataforma, no una fuente oficial: confirme el reglamento vigente de MiAmbiente |
 | `COBRO_AUTOMATICO` | Renovación, reintentos y gracia de las suscripciones simuladas (cada 30 min). Por defecto `true`; `false` lo apaga |
 | `RESPALDO_AUTOMATICO` / `RESPALDO_HORA` / `RESPALDOS_CONSERVAR` | Respaldo diario (hora de Panamá, 2 a. m. por defecto) y cuántos se conservan (14) |
 
@@ -170,14 +171,14 @@ Las pruebas unitarias no necesitan base de datos:
 
 ```
 pip install -r requirements-test.txt
-python -m unittest tests/test_semaforo.py tests/test_sprint9.py tests/test_ipe.py tests/test_ipe_api.py tests/test_documentos.py tests/test_equipo.py tests/test_sprint10.py tests/test_plataforma.py tests/test_sigv4_botocore.py tests/test_planes.py tests/test_schema.py tests/test_fuentes.py
+python -m unittest tests/test_semaforo.py tests/test_sprint9.py tests/test_ipe.py tests/test_ipe_api.py tests/test_documentos.py tests/test_equipo.py tests/test_sprint10.py tests/test_plataforma.py tests/test_sigv4_botocore.py tests/test_planes.py tests/test_schema.py tests/test_fuentes.py tests/test_tiempos.py tests/test_posicionamiento.py
 ```
 
 Las de Robot Framework necesitan la app corriendo en `http://localhost:5000` con la base
 recién sembrada (registran usuarios y crean expedientes; nunca correrlas contra Railway):
 
 ```
-robot --outputdir resultados tests/login tests/sprint4 tests/sprint5 tests/sprint6 tests/sprint7 tests/sprint8 tests/sprint9 tests/sprint10 tests/plataforma tests/consultora tests/planes
+robot --outputdir resultados tests/login tests/sprint4 tests/sprint5 tests/sprint6 tests/sprint7 tests/sprint8 tests/sprint9 tests/sprint10 tests/plataforma tests/consultora tests/planes tests/tiempos
 ```
 
 Las pruebas de navegador (Playwright) recorren lo que ve una persona: el sitio público, las tipografías, entrar y crear un
@@ -249,6 +250,20 @@ privacidad son una base de trabajo y **deben revisarse con asesoría legal** ant
 La firma S3 se verificó contra botocore (la implementación de referencia de AWS) y contra un servicio S3
 emulado, no contra un proveedor real: pruebe con su bucket antes de depender de él. No se corrió un
 escaneo de vulnerabilidades (OpenVAS) sobre esta versión.
+
+## Qué es Apto y qué no es
+
+Apto es una herramienta **privada** para consultoras ambientales y sus clientes: ordena el expediente antes de presentarlo
+(documentos por categoría, verificación, aprobación interna, versiones con huella y plazos) y da visibilidad del avance. **No
+está afiliada a MiAmbiente ni a ninguna institución pública**, no reemplaza los sistemas oficiales de presentación ni el
+criterio técnico de quien evalúa. Por eso los plazos y las listas de documentos se presentan como **referencia** (los plazos se
+ajustan con `PLAZOS_REFERENCIA`), y la página que ve el cliente se llama «Consulta de estado», para no confundirla con la
+consulta ciudadana que establece la ley.
+
+**Mis tiempos** (panel de la consultora, solo para su equipo): días de preparación (del ingreso al sometimiento), días hábiles
+de respuesta (del sometimiento a la resolución registrada), devoluciones internas por expediente (retrabajo antes de someter),
+documentos reentregados y aprobación, por categoría y por mes de ingreso. Se calcula con lo que Apto ya guarda; sirve para
+medir el efecto de usar la plataforma comparando antes y después. El consultor ve lo suyo y el director, lo de toda la consultora.
 
 ## Planes y cobro simulado
 

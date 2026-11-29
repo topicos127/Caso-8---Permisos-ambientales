@@ -98,7 +98,7 @@ jobs:
           UPLOADS_DIR: /tmp/uploads
           BACKUP_DIR: /tmp/respaldos
         run: |
-          python -m unittest tests/test_semaforo.py tests/test_sprint9.py tests/test_ipe.py tests/test_ipe_api.py tests/test_documentos.py tests/test_equipo.py tests/test_sprint10.py tests/test_plataforma.py tests/test_sigv4_botocore.py tests/test_demo_produccion.py tests/test_plurales.py tests/test_sitio.py tests/test_planes.py tests/test_schema.py tests/test_fuentes.py
+          python -m unittest tests/test_semaforo.py tests/test_sprint9.py tests/test_ipe.py tests/test_ipe_api.py tests/test_documentos.py tests/test_equipo.py tests/test_sprint10.py tests/test_plataforma.py tests/test_sigv4_botocore.py tests/test_demo_produccion.py tests/test_plurales.py tests/test_sitio.py tests/test_planes.py tests/test_schema.py tests/test_fuentes.py tests/test_tiempos.py tests/test_posicionamiento.py
 
       - name: Run Robot Framework tests (Login HU-11)
         run: |
@@ -143,6 +143,10 @@ jobs:
       - name: Run Robot Framework tests (Planes y cobro simulado)
         run: |
           robot --outputdir tests/planes tests/planes/Test_Planes.robot
+
+      - name: Run Robot Framework tests (Mis tiempos)
+        run: |
+          robot --outputdir tests/tiempos tests/tiempos/Test_Tiempos.robot
 
       - name: Install Chromium for the browser tests
         run: python -m playwright install --with-deps chromium
@@ -208,6 +212,13 @@ jobs:
         with:
           name: robot-report-sprint10
           path: tests/sprint10/
+
+      - name: Upload Mis tiempos test report
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: robot-report-tiempos
+          path: tests/tiempos/
 
       - name: Upload Planes test report
         if: always()

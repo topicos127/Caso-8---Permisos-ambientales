@@ -396,26 +396,26 @@ if (usuario) {
   }
 
   // Sprint 9 (HU-09 y opción a del registro): el director de proyectos publica o retira el
-  // proyecto de la consulta pública; el consultor o el director de proyectos crean la cuenta
+  // proyecto de la consulta de estado; el consultor o el director de proyectos crean la cuenta
   // del cliente con una contraseña temporal que se muestra una sola vez.
   function renderAcceso(e) {
     if (esPromotorUsuario) return;
     document.getElementById('panel-acceso').style.display = 'block';
 
     document.getElementById('acceso-estado').textContent = e.acceso_publico
-      ? 'Visible en la consulta pública: proyecto, promotor, categoría, estado y consultor responsable.'
-      : 'No visible en la consulta pública: el sistema no entrega ningún dato del proyecto.';
+      ? 'Visible en la consulta de estado: proyecto, promotor, categoría, estado y consultor responsable.'
+      : 'No visible en la consulta de estado: el sistema no entrega ningún dato del proyecto.';
     const btnAcceso = document.getElementById('btnAcceso');
     if (esJefe()) {
       btnAcceso.style.display = 'inline-block';
-      btnAcceso.textContent = e.acceso_publico ? 'Retirar de la consulta pública' : 'Publicar en la consulta pública';
+      btnAcceso.textContent = e.acceso_publico ? 'Retirar de la consulta de estado' : 'Publicar en la consulta de estado';
       btnAcceso.onclick = async () => {
         const r = await apiFetch(`/expedientes/${codigo}/acceso-publico`, {
           method: 'POST',
           body: JSON.stringify({ acceso_publico: !e.acceso_publico })
         });
         if (r.ok) {
-          mostrarToast(r.acceso_publico ? 'Proyecto publicado.' : 'Proyecto retirado de la consulta pública.', 'exito');
+          mostrarToast(r.acceso_publico ? 'Proyecto publicado.' : 'Proyecto retirado de la consulta de estado.', 'exito');
           setTimeout(() => location.reload(), 1200);
         } else {
           mostrarToast(r.mensaje || 'No se pudo cambiar el acceso.', 'error');

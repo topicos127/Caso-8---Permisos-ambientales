@@ -136,6 +136,18 @@ class FlujosDelNavegador(unittest.TestCase):
         self.assertEqual(obs.errores, [])
         self.assertEqual(obs.externos, [])
 
+    def test_04b_el_panel_muestra_mis_tiempos_y_el_aviso_de_independencia(self):
+        pg, obs = self.entrar(self.contexto(), self.correo)
+        pg.goto(BASE + "/dashboard.html")
+        expect(pg.locator("#panel-tiempos")).to_be_visible()
+        expect(pg.locator("#panel-tiempos h3")).to_have_text("Mis tiempos")
+        expect(pg.locator("#tiempos-kpis")).to_contain_text("Preparación")
+        expect(pg.locator("#tiempos-kpis")).to_contain_text("Devoluciones internas")
+        expect(pg.locator("#tiempos-categorias")).to_contain_text("Categoría II")
+        self.assertEqual(obs.errores, [])
+        pg.goto(BASE + "/index.html")
+        expect(pg.locator(".l-footer")).to_contain_text("no está afiliada a MiAmbiente")
+
     def test_05_el_menu_en_el_celular_se_abre_y_se_cierra(self):
         pg, _ = self.entrar(self.contexto(390, 844), self.correo)
         pg.goto(BASE + "/dashboard.html")

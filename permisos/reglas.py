@@ -4,7 +4,7 @@ import math
 import os
 from datetime import date, datetime, timedelta
 
-from .config import CATEGORIAS_DOCS, ESTADOS_RESUELTOS, PLAZOS_LEGALES, ZONA
+from .config import CATEGORIAS_DOCS, ESTADOS_RESUELTOS, PLAZOS_REFERENCIA, ZONA
 
 
 # HU-05 (Sprint 10): cada documento puede traer su fecha de vencimiento real.
@@ -151,10 +151,10 @@ def calcular_ipe(exp, documentos, dia=None):
             acciones.append({"tipo": "documento", "texto": f"Subir {carpeta}"})
         restantes = semaforo["dias_restantes_legales"]
         if semaforo["estado_semaforo"] == "vencido":
-            acciones.append({"tipo": "plazo", "texto": f"El plazo legal venció hace {plural(abs(restantes), 'día', 'días')}"})
+            acciones.append({"tipo": "plazo", "texto": f"El plazo de referencia venció hace {plural(abs(restantes), 'día', 'días')}"})
         elif semaforo["estado_semaforo"] == "por_vencer":
-            acciones.append({"tipo": "plazo", "texto": "El plazo legal vence hoy" if restantes == 0
-                             else f"El plazo legal vence en {plural(restantes, 'día', 'días')}"})
+            acciones.append({"tipo": "plazo", "texto": "El plazo de referencia vence hoy" if restantes == 0
+                             else f"El plazo de referencia vence en {plural(restantes, 'día', 'días')}"})
         for carpeta, restan in vencen:
             texto = (f"{carpeta} venció hace {plural(abs(restan), 'día', 'días')}" if restan < 0
                      else f"{carpeta} vence hoy" if restan == 0
@@ -254,15 +254,15 @@ def sumar_dias_habiles(inicio, cantidad):
 
 
 def calcular_semaforo(exp, dia=None):
-    """HU-07 y HU-08. Devuelve el estado del plazo legal de un expediente.
+    """HU-07 y HU-08. Devuelve el estado del plazo (de referencia) de un expediente.
 
     Sprint 10 (HU-08): desde que el expediente se somete, el plazo es el de
     MiAmbiente y corre en dias habiles desde la fecha de sometimiento (sin
     fines de semana ni feriados). Antes de someter se mantiene la medida del
     Sprint 9: dias calendario desde el ingreso, como plazo de preparacion, para
     que el semaforo y el IPE sigan avisando a la consultora."""
-    categoria = exp.get("categoria") if exp.get("categoria") in PLAZOS_LEGALES else "II"
-    limite = PLAZOS_LEGALES[categoria]
+    categoria = exp.get("categoria") if exp.get("categoria") in PLAZOS_REFERENCIA else "II"
+    limite = PLAZOS_REFERENCIA[categoria]
     umbral = max(2, math.ceil(limite * 0.25))
     base = {
         "expediente": exp["codigo"],
@@ -277,7 +277,7 @@ def calcular_semaforo(exp, dia=None):
                     dias_transcurridos=None,
                     dias_restantes_legales=None,
                     estado_semaforo="resuelto",
-                    alerta_vencimiento="Resuelto: el plazo legal ya no corre.")
+                    alerta_vencimiento="Resuelto: el plazo de referencia ya no corre.")
 
     dia = dia or hoy()
     sometido = como_fecha(exp.get("fecha_sometimiento"))
@@ -299,7 +299,7 @@ def calcular_semaforo(exp, dia=None):
         alerta = f"ALERTA CRITICA (Quedan {restantes} dias)"
     else:
         estado = "en_plazo"
-        alerta = f"Dentro del plazo legal ({restantes} dias de {limite})"
+        alerta = f"Dentro del plazo de referencia ({restantes} dias de {limite})"
 
     return dict(base,
                 dias_transcurridos=transcurridos,
