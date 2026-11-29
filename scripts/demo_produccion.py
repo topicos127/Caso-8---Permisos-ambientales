@@ -27,6 +27,8 @@ from urllib.parse import quote
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, RAIZ)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import documentos_demo as _docs  # noqa: E402
 
 MARCA_DEMO = "DEMO-"           # prefijo del RUC: asi se reconoce lo que es demostracion
 CABECERA = {"X-Requested-With": "fetch"}
@@ -116,37 +118,14 @@ def latin1(texto):
     return str(texto).encode("latin-1", "replace").decode("latin-1")
 
 
-def pdf_demo(empresa, proyecto, codigo, carpeta, version):
-    """PDF pequeno con texto real (distinto en cada documento y version, asi cada huella es unica)."""
-    from fpdf import FPDF
-    pdf = FPDF()
-    pdf.add_page()
-    pdf.set_font("Helvetica", "B", 17)
-    pdf.multi_cell(0, 10, latin1(carpeta), new_x="LMARGIN", new_y="NEXT")
-    pdf.set_font("Helvetica", "", 12)
-    pdf.ln(3)
-    for linea in (f"Proyecto: {proyecto}", f"Expediente: {codigo}", f"Consultora: {empresa}", f"Versión: {version}"):
-        pdf.multi_cell(0, 8, latin1(linea), new_x="LMARGIN", new_y="NEXT")
-    pdf.ln(6)
-    pdf.set_font("Helvetica", "I", 11)
-    pdf.multi_cell(0, 7, latin1(
-        "DOCUMENTO DE DEMOSTRACIÓN. Este archivo es ficticio y se generó automáticamente para mostrar "
-        "cómo Apto guarda, versiona y entrega los documentos de un estudio de impacto ambiental. "
-        "No contiene información real."), new_x="LMARGIN", new_y="NEXT")
-    return bytes(pdf.output())
+def pdf_demo(empresa, proyecto, codigo, carpeta, version, categoria="II", cliente=""):
+    """PDF de varias paginas con la estructura de un estudio de impacto ambiental (ficticio), distinto en cada documento y version."""
+    return _docs.pdf_realista(empresa, proyecto, codigo, carpeta, version, categoria, cliente)
 
 
-def zip_cartografia(proyecto):
-    """ZIP con un shapefile minimo (.shp, .shx y .dbf), suficiente para la validacion de la carpeta Cartografia."""
-    base = hashlib.sha1(proyecto.encode("utf-8"), usedforsecurity=False).hexdigest()[:8]
-    cabecera = b"\x00\x00\x27\x0a" + b"\x00" * 20 + struct.pack(">i", 50) + struct.pack("<ii", 1000, 1) + b"\x00" * 64
-    salida = io.BytesIO()
-    with zipfile.ZipFile(salida, "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr(f"mapa_{base}/area.shp", cabecera)
-        z.writestr(f"mapa_{base}/area.shx", cabecera[:100])
-        z.writestr(f"mapa_{base}/area.dbf", b"\x03\x7e\x0b\x1c" + b"\x00" * 60)
-        z.writestr(f"mapa_{base}/LEEME.txt", f"Cartografía de demostración de {proyecto}.\n".encode("utf-8"))
-    return salida.getvalue()
+def zip_cartografia(proyecto, codigo="", categoria="II", version=1):
+    """ZIP con el poligono del area del proyecto como shapefile (.shp, .shx, .dbf y .prj)."""
+    return _docs.zip_cartografia_real(proyecto, codigo, categoria, version)
 
 
 def png_logo(color_hex, lado=128):
@@ -179,12 +158,12 @@ def png_logo(color_hex, lado=128):
             + trozo(b"IDAT", zlib.compress(bytes(filas), 9)) + trozo(b"IEND", b""))
 
 
-def archivo_de(carpeta, empresa, proyecto, codigo, version):
+def archivo_de(carpeta, empresa, proyecto, codigo, version, categoria="II", cliente=""):
     """(nombre, contenido) del archivo que corresponde a cada carpeta."""
     base = "".join(c if c.isalnum() else "_" for c in latin1(carpeta).replace(" ", "_"))
     if carpeta == "Cartografía":
-        return f"{base}_{codigo[-3:]}.zip", zip_cartografia(f"{proyecto}-{version}")
-    return f"{base}_{codigo[-3:]}_v{version}.pdf", pdf_demo(empresa, proyecto, codigo, carpeta, version)
+        return f"{base}_{codigo[-3:]}.zip", zip_cartografia(proyecto, codigo, categoria, version)
+    return f"{base}_{codigo[-3:]}_v{version}.pdf", pdf_demo(empresa, proyecto, codigo, carpeta, version, categoria, cliente)
 
 
 # ---------------------------------------------------------------------------------------------- linea de tiempo
@@ -394,7 +373,7 @@ def crear_expedientes(app, empresa, cuentas, clave):
         eventos = [("crear",)]
         carpetas = CATEGORIAS_DOCS[cat][:n_docs]
         for k, carpeta in enumerate(carpetas):
-            nombre, contenido = archivo_de(carpeta, empresa["nombre"], proyecto, codigo, 1)
+            nombre, contenido = archivo_de(carpeta, empresa["nombre"], proyecto, codigo, 1, cat, cliente["empresa"])
             datos = {"archivo": (io.BytesIO(contenido), nombre)}
             if extras.get("vence_en") and k == 0:
                 datos["fecha_vencimiento"] = (hoy_ + timedelta(days=extras["vence_en"])).isoformat()
@@ -404,7 +383,7 @@ def crear_expedientes(app, empresa, cuentas, clave):
             eventos.append(("doc", carpeta, 1))
         if extras.get("nueva_version"):
             carpeta = carpetas[0]
-            nombre, contenido = archivo_de(carpeta, empresa["nombre"], proyecto, codigo, 2)
+            nombre, contenido = archivo_de(carpeta, empresa["nombre"], proyecto, codigo, 2, cat, cliente["empresa"])
             _ok(s_cons.post(f"/expedientes/{codigo}/documentos/{quote(carpeta)}/subir",
                             data={"archivo": (io.BytesIO(contenido), nombre)}, content_type="multipart/form-data"),
                 f"nueva versión de {proyecto}")

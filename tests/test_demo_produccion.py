@@ -13,6 +13,7 @@ sys.path.insert(0, RAIZ)
 
 from permisos import config, inspeccion  # noqa: E402
 from permisos.rutas.organizaciones import _tipo_logo  # noqa: E402
+sys.path.insert(0, os.path.join(RAIZ, "scripts"))
 
 _spec = importlib.util.spec_from_file_location("demo_produccion", os.path.join(RAIZ, "scripts", "demo_produccion.py"))
 demo = importlib.util.module_from_spec(_spec)
@@ -171,6 +172,41 @@ class LineaDeTiempo(unittest.TestCase):
         for tabla in tablas:
             with self.subTest(tabla=tabla):
                 self.assertIn(tabla, fuente, f"borrar_demo no limpia {tabla}")
+
+
+    def test_los_documentos_de_demostracion_parecen_un_estudio_real(self):
+        """Varias paginas, distintos segun la carpeta y el proyecto, y aceptados por la revision de seguridad."""
+        import documentos_demo as dd
+        pdf = demo.pdf_demo("Consultora", "Urbanización Brisas del Golfo", "SP-A8-2026-544", "Línea Base", 1, "II", "Promotor S.A.")
+        otro = demo.pdf_demo("Consultora", "Central Hidroeléctrica Río Chico II", "SP-A8-2026-549", "Línea Base", 1, "III", "Hidro S.A.")
+        plan = demo.pdf_demo("Consultora", "Urbanización Brisas del Golfo", "SP-A8-2026-544", "Plan de Manejo", 1, "II", "Promotor S.A.")
+        import re
+        self.assertGreaterEqual(len(re.findall(rb"/Type\s*/Page(?![s\w])", pdf)), 3, "varias paginas")
+        self.assertEqual(len({pdf, otro, plan}), 3)
+        for datos in (pdf, otro, plan):
+            self.assertIsNone(inspeccion.problema_archivo(".pdf", datos))
+        for carpeta in config.CATEGORIAS_DOCS["III"]:
+            nombre, datos = demo.archivo_de(carpeta, "E", "Marina y Muelle Isla Grande", "SP-A8-2026-548", 1, "III", "C")
+            self.assertIsNone(inspeccion.problema_archivo(".zip" if nombre.endswith(".zip") else ".pdf", datos), carpeta)
+        malo = dd.con_javascript(pdf)
+        self.assertIn("JavaScript", inspeccion.problema_archivo(".pdf", malo))
+
+    def test_la_cartografia_de_demostracion_es_un_shapefile_valido(self):
+        import io
+        import struct
+        import zipfile
+        import documentos_demo as dd
+        z = zipfile.ZipFile(io.BytesIO(demo.zip_cartografia("Urbanización Brisas del Golfo", "SP-A8-2026-544", "II")))
+        nombres = z.namelist()
+        for ext in (".shp", ".shx", ".dbf", ".prj"):
+            self.assertTrue(any(n.endswith(ext) for n in nombres), ext)
+        shp = z.read("area_proyecto.shp")
+        codigo, largo = struct.unpack(">i", shp[:4])[0], struct.unpack(">i", shp[24:28])[0] * 2
+        self.assertEqual((codigo, largo, struct.unpack("<i", shp[32:36])[0]), (9994, len(shp), 5), "poligono con la longitud declarada")
+        self.assertEqual(struct.unpack(">i", z.read("area_proyecto.shx")[24:28])[0] * 2, len(z.read("area_proyecto.shx")))
+        incompleto = dd.zip_cartografia_real("Urbanización Brisas del Golfo", completo=False)
+        self.assertIn("falta", inspeccion.problema_cartografia(".zip", incompleto))
+        self.assertIsNone(inspeccion.problema_cartografia(".zip", demo.zip_cartografia("Urbanización Brisas del Golfo")))
 
 
 if __name__ == "__main__":
